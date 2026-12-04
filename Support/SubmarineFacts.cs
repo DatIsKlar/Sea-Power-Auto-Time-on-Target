@@ -7,7 +7,7 @@ namespace AutoTOT
     /// <summary>
     /// Read-only snapshot of a submarine shooter's launch-depth state. Reads the game's launch-depth gate
     /// (WeaponSystemLauncher.cs:414-421) and reports whether depth is blocking the launcher. All reads are
-    /// null-guarded and public on both branches. See docs/ARCHITECTURE.md, "Submarine launch-depth gate".
+    /// null-guarded and public on both branches. See docs/ARCHITECTURE.md, "Launch-envelope delay".
     /// </summary>
     internal static class SubmarineFacts
     {
