@@ -17,8 +17,8 @@ namespace AutoTOT
         private static readonly List<Intent> _clampDropped = new List<Intent>();
 
         /// <summary>
-        /// A dispatched order whose rounds have not all launched. A sensor's used channels only count weapons
-        /// in flight, so without this a second order could take channels the first order's rounds need.
+        /// A dispatched order whose rounds have not all launched. A sensor's used channels only count weapons in
+        /// flight, so without this a second order could take channels the first one's rounds need.
         /// </summary>
         private sealed class Reservation
         {
@@ -71,11 +71,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Credit one observed launch against the oldest matching reservation. Called from the launch
-        /// tracker's first sighting, which sees every round. Matched on the target as well as the ship and
-        /// ammunition: a round of the same weapon fired at something else (FIRE NOW, an order given with
-        /// collection off, the AI) is not this order's, and crediting it would free a channel the order's own
-        /// round still needs.
+        /// Credit one observed launch against the oldest matching reservation. Called from the launch tracker's
+        /// first sighting, which sees every round. Matched on target as well as ship and ammo. A round of the same
+        /// weapon fired at something else (FIRE NOW, an order with collection off, the AI) is not this order's;
+        /// crediting it would free a channel the order's own round still needs.
         /// </summary>
         internal static void CreditReservedLaunch(ObjectBase unit, string ammoFile, ObjectBase target)
         {
@@ -130,9 +129,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Rounds this ship has spoken for that do not yet occupy a channel: committed but unreleased, plus
-        /// dispatched but unlaunched. Counted across every ammunition sharing <paramref name="ammoId"/>'s
-        /// guiding sensor; rounds in flight are left out because the cap already subtracts them.
+        /// Rounds this ship has claimed that do not yet hold a channel: committed but unreleased, plus dispatched
+        /// but unlaunched. Counted across every ammo sharing <paramref name="ammoId"/>'s guiding sensor. Rounds in
+        /// flight are left out; the cap already subtracts them.
         /// </summary>
         private static int CommittedUnfired(ObjectBase unit, string ammoId)
         {
@@ -222,8 +221,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Flag shooters whose armed orders already fill their guidance channels, without trimming, so the
-        /// panel can warn while the strike is still being built. The commit clamp comes too late for that.
+        /// Flag shooters whose armed orders already fill their guidance channels (no trimming), so the panel can
+        /// warn while the strike is being built. The commit clamp comes too late for that.
         /// </summary>
         internal static void MarkChannelPressure(List<Intent> items)
         {
@@ -278,9 +277,9 @@ namespace AutoTOT
         private static readonly Dictionary<ShipAmmoKey, int> _revalBudget = new Dictionary<ShipAmmoKey, int>();
 
         /// <summary>
-        /// Last check before scheduling: is every order still one the game would accept, and does the
-        /// magazine hold its rounds? A strike can be staged for minutes while shooters, targets and rounds
-        /// are lost. Runs before <see cref="ClampToGuidanceChannels"/> and PrepareIntent; every reduction is logged.
+        /// Last check before scheduling: would the game still accept every order, and does the magazine hold the
+        /// rounds? A strike can be staged for minutes while shooters, targets and rounds are lost. Runs before
+        /// <see cref="ClampToGuidanceChannels"/> and PrepareIntent. Every reduction is logged.
         /// </summary>
         private static void RevalidateCommit(List<Intent> items)
         {
@@ -371,10 +370,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Trim every shooter's salvo to the rounds its guiding sensor can control, across the whole commit.
-        /// Surplus radio-command rounds would launch, find no channel and self-destruct, so ordering them
-        /// only wastes the magazine. Done here because it is the one point that sees every order from every
-        /// path, before PrepareIntent uses the counts. Only ungroupable launcher-guided ammunition is capped.
+        /// Trim every shooter's salvo to what its guiding sensor can control, across the whole commit. Surplus
+        /// radio-command rounds would launch, find no channel and self-destruct, wasting the magazine. Done here
+        /// because this is the one point that sees every order from every path, before PrepareIntent uses the
+        /// counts. Only ungroupable launcher-guided ammo is capped.
         /// </summary>
         private static void ClampToGuidanceChannels(List<Intent> items)
         {
@@ -451,9 +450,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Warn when a shooter is committed to more targets than its launcher can service at once: the game
-        /// queues every engage task but starts one only on a free weapon system, so a box launcher fires them
-        /// serially and their impacts cannot be synchronised. The shots still fire.
+        /// Warn when a shooter has more targets than its launcher can serve at once. The game queues every engage
+        /// task but starts one only on a free weapon system, so a box launcher fires them one after another and
+        /// their impacts cannot sync. The shots still fire.
         /// </summary>
         private static void WarnOnLauncherContention(List<Intent> items)
         {

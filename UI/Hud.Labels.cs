@@ -23,9 +23,9 @@ namespace AutoTOT
 
         private string TargetLabel() => FoggedLabel(_target, _targetVehicle);
 
-        // Fog-of-war label: friendly objects show their name; enemies show their class only once classified,
-        // otherwise the track number and the game's echo or emission descriptor. The contact comes from the
-        // player's plotting table, as in the game, so nothing unidentified is exposed.
+        // Fog-of-war label. Friendlies show their name. Enemies show their class only once classified; before
+        // that, the track number and the game's echo or emission description. The contact comes from the
+        // player's plotting table, as in the game, so nothing unidentified leaks.
         private static string FoggedLabel(ObjectBase o, Vehicle known = null)
         {
             if (o == null) return "-";

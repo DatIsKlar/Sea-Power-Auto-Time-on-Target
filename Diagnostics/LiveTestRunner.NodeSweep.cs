@@ -9,11 +9,11 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// The NodeSweep plan key: the model's ported <c>FlightTime.AltitudeNodes</c> against game 0.9.0's own
-    /// <c>MissileSimulator.BuildAltitudeNodes(ref FlyoutBuffers, in MissileParams, ...)</c>, which needs Unity
-    /// native buffers and so only runs inside the game. Every missile the game can load gets the geometry grid
-    /// of <see cref="AltitudeNodeCheck"/>, then randomised ammunition reaches the branches real data does not.
-    /// Nothing is fired. Plan: docs/plans/open/2026-11-12-game-090-bindings.md, D-A3.
+    /// The NodeSweep plan key: the model's ported <c>FlightTime.AltitudeNodes</c> against game 0.9.0's
+    /// <c>MissileSimulator.BuildAltitudeNodes(ref FlyoutBuffers, in MissileParams, ...)</c>. That needs Unity
+    /// native buffers, so it only runs inside the game. Every loadable missile gets the geometry grid of
+    /// <see cref="AltitudeNodeCheck"/>; random ammo then reaches branches real data does not. Nothing is fired.
+    /// Plan: docs/plans/open/2026-11-12-game-090-bindings.md, D-A3.
     /// </summary>
     internal sealed partial class LiveTestRunner
     {

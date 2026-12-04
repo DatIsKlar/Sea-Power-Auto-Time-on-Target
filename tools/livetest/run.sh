@@ -59,11 +59,11 @@ MODDLL="$GAME_DIR/Sea Power_Data/StreamingAssets/AutoTOT/AutoTOT.dll"
 # that as "not found".
 if [ "$(strings -el "$MODDLL" 2>/dev/null | grep -c 'AutoTOT-livetest')" -eq 0 ]; then
     echo "the installed AutoTOT.dll has no live test runner (a Workshop build?)." >&2
-    echo "install the test build first: LIVETEST=1 ./install.sh" >&2
+    echo "install the test build first: dotnet build -c Release -p:LiveTest=true, then bin/LiveTest/AutoTOT.dll" >&2
     exit 2
 fi
 
-# dotnet is not always on PATH; install.sh uses the same private-SDK fallback. The lab's apphost
+# dotnet is not always on PATH, so fall back to a private SDK install. The lab's apphost
 # also needs DOTNET_ROOT, so it is invoked through the SDK rather than run directly.
 find_dotnet() {
     command -v dotnet >/dev/null 2>&1 && { echo dotnet; return; }

@@ -6,14 +6,14 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Hud (partial): actions, meaning firing and arming the strike, adding the selection to the strike or
-    /// the shooter roster, and the strike's target and collected-order lists.
+    /// Hud (partial): actions. Firing and arming the strike, adding the selection to the strike or the shooter
+    /// roster, and the strike's target and collected-order lists.
     /// </summary>
     internal sealed partial class Hud
     {
         /// <summary>
-        /// Fire whatever the strike holds, from the hotkey: the same commit as the panel's FIRE STRIKE
-        /// button, so a strike can be launched with the panel hidden.
+        /// Fire whatever the strike holds, from the hotkey. Same commit as the FIRE STRIKE button, so a strike can
+        /// launch with the panel hidden.
         /// </summary>
         private void FireStrikeNow()
         {
@@ -37,10 +37,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Stage the checked rows against the current target, replacing rows already staged for the same
-        /// shooter, ammo and target. The ticks stay: a tick belongs to a ship and missile type, not a target,
-        /// so a multi-target strike is built by picking each target and pressing + TARGET. To leave a shooter
-        /// out, untick it or take it off the roster.
+        /// Stage the ticked rows against the current target, replacing rows already staged for the same shooter,
+        /// ammo and target. Ticks stay, since a tick belongs to a ship and missile type, not a target. A
+        /// multi-target strike is built by picking each target and pressing + TARGET. To leave a shooter out,
+        /// untick it or remove it from the roster.
         /// </summary>
         private void AddSelectionToStrike(List<ObjectBase> shooters)
         {
@@ -67,8 +67,7 @@ namespace AutoTOT
 
         /// <summary>
         /// Add the selection to the shooter roster: the selected ship, or every missile-armed ship in its
-        /// formation, as the caller chooses. No target is needed: the roster is assembled first, then aimed,
-        /// and may span formations.
+        /// formation. No target needed: the roster is built first, then aimed, and may span formations.
         /// </summary>
         private void AddSelectionToGroup(bool wholeFormation)
         {
@@ -94,8 +93,8 @@ namespace AutoTOT
         private bool _formationHeld;
 
         /// <summary>
-        /// True when every ship + FORMATION would add is already in the roster. Tested with IsMissileShip, as
-        /// AddSelectionToGroup filters, or non-missile hulls would keep the button reading "+ FORMATION" forever.
+        /// True when every ship + FORMATION would add is already in the roster. Uses IsMissileShip, the same
+        /// filter as AddSelectionToGroup; otherwise non-missile hulls would keep the button at "+ FORMATION".
         /// </summary>
         private bool FormationFullyHeld(ObjectBase anchor)
         {
@@ -127,9 +126,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Distinct targets in the whole strike, in first-staged order: the panel's staged rows, then targets
-        /// only the collected in-game orders name. Both fire together, so both belong in the list and the
-        /// commit button's counts.
+        /// Distinct targets in the whole strike, in staging order: the panel's staged rows, then targets only
+        /// collected in-game orders name. Both fire together, so both count in the list and the commit button.
         /// </summary>
         private void CollectStrikeTargets(List<ObjectBase> into)
         {

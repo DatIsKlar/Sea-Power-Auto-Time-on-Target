@@ -10,10 +10,10 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Writes one solver input to disk as plain text, so the same solve can be replayed outside the game.
-    /// <see cref="FlightTime.SolveInput"/> is a pure value, so a solve is determined by it plus the
-    /// ammunition fields the loop and the game's thrust helper read; launch-time loft optimisation is
-    /// resolved before writing. One file per round under BepInEx/AutoTOT-solve/, only with TraceFlightModel.
+    /// Writes one solver input to disk as plain text, so the solve can be replayed outside the game.
+    /// <see cref="FlightTime.SolveInput"/> is a pure value, so it plus the ammo fields the loop and the game's
+    /// thrust helper read determine a solve exactly. Launch-time loft optimisation is resolved before writing.
+    /// One file per round under BepInEx/AutoTOT-solve/, only with TraceFlightModel.
     /// </summary>
     internal static class SolveInputDump
     {
@@ -34,9 +34,9 @@ namespace AutoTOT
         {
             try
             {
-                // Label, wall clock, mission time and a sequence number: the label repeats whenever an
-                // ammunition is fired twice and mission time repeats across missions, and either ambiguity
-                // would pair one round's outcome with another round's input.
+                // Label, wall clock, mission time and a sequence number. The label repeats whenever an ammo is
+                // fired twice, and mission time repeats across missions. Either would pair one round's outcome
+                // with another's input.
                 string key = Sanitize(label) + "__" +
                              DateTime.Now.ToString("yyyyMMdd-HHmmss", Inv) + "__t" +
                              GameClock.SimNow().ToString("0.0", Inv) + "__" +

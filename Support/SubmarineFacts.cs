@@ -5,9 +5,9 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Read-only snapshot of a submarine shooter's launch-depth state: reads the game's launch-depth gate
-    /// (WeaponSystemLauncher.cs:414-421) and reports whether depth holds the launcher. All reads are
-    /// null-guarded and public on both branches. See docs/ARCHITECTURE.md "Submarine launch-depth gating".
+    /// Read-only snapshot of a submarine shooter's launch-depth state. Reads the game's launch-depth gate
+    /// (WeaponSystemLauncher.cs:414-421) and reports whether depth is blocking the launcher. All reads are
+    /// null-guarded and public on both branches. See docs/ARCHITECTURE.md, "Submarine launch-depth gate".
     /// </summary>
     internal static class SubmarineFacts
     {
@@ -38,21 +38,21 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Depth the launcher takes the boat to for this weapon, its own command from
-        /// WeaponSystemLauncher.cs:414-416: <c>-_maxDepthUnity + 0.115</c>, the weapon ceiling less 25.4 ft
-        /// (75 ft for a 100 ft ceiling), or the surface for MaxDepth 0.
+        /// The depth the launcher orders the boat to for this weapon (WeaponSystemLauncher.cs:414-416):
+        /// <c>-_maxDepthUnity + 0.115</c>, the weapon ceiling minus 25.4 ft (75 ft for a 100 ft ceiling), or the
+        /// surface for MaxDepth 0.
         /// </summary>
         private static float LaunchTargetDepthFt(float maxLaunchDepthFt)
             => Mathf.Max(0f, maxLaunchDepthFt - 0.115f * GameUnits.UnityToFeet);
 
         /// <summary>
-        /// Seconds a submarine needs from the fire order to its first round: the ascent to the weapon's
-        /// launch depth. Zero for a surface ship or a boat already shallow enough, where timing is exact.
+        /// Seconds a submarine needs from the fire order to its first round: the ascent to launch depth. Zero for
+        /// a surface ship or a boat already shallow enough (where timing is exact).
         ///
-        /// The ascent is stepped through the game's two-regime vertical model
-        /// (<see cref="SubmarineAscent"/>): ballast and dive planes are mutually exclusive and differ
-        /// several-fold, so no single rate fits. Returns 0 when the model says the boat never arrives; that
-        /// is not "ready now", and the no-launch hold in <see cref="Coordinator"/> ends such an order.
+        /// The ascent is stepped through the game's two-regime vertical model (<see cref="SubmarineAscent"/>).
+        /// Ballast and dive planes never act together and differ several times over, so no single rate fits.
+        /// Returns 0 when the model says the boat never arrives. That is not "ready now"; the no-launch hold in
+        /// <see cref="Coordinator"/> ends such an order.
         ///
         /// <para><paramref name="trace"/> collects a sampled ascent profile for the asc-sim diagnostic. Pass
         /// null on any per-frame path.</para>
@@ -66,10 +66,9 @@ namespace AutoTOT
             float targetFt = LaunchTargetDepthFt(s.MaxLaunchDepthFt);
 
             // The game's own gate decides this, not a depth comparison. WeaponSystemLauncher.cs:419 blocks on
-            // `y < -MaxDepth && (MaxDepth > 0 || isSubmerged())`, so for MaxDepth 0 only isSubmerged() gates:
-            // a boat with its deck awash is not submerged and owes no ascent. A depth comparison would also
-            // charge a boat inside a nonzero ceiling but above the commanded depth. LaunchBlocked is that
-            // gate, evaluated in the snapshot.
+            // `y < -MaxDepth && (MaxDepth > 0 || isSubmerged())`. So for MaxDepth 0 only isSubmerged() matters: a
+            // boat with its deck awash is not submerged and owes no ascent. A depth comparison would also charge a
+            // boat inside a nonzero ceiling but above the commanded depth. LaunchBlocked is that gate.
             if (!s.LaunchBlocked) return 0f;    // ready where it floats: exact, no estimate
             if (s.DepthFt - targetFt <= 0f) return 0f;
 
@@ -145,9 +144,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Distinct <c>_engageState</c> values across the launchers serving this ammo, joined: port and
-        /// starboard launchers can differ, and which one is stuck is what the shortfall lines need. Logged by
-        /// name, so a renumbered enum still reads correctly.
+        /// The distinct <c>_engageState</c> values across this ammo's launchers, joined. Port and starboard can
+        /// differ, and the shortfall lines need to know which is stuck. Logged by name, so a renumbered enum still
+        /// reads correctly.
         /// </summary>
         private static string EngageStates(ObjectBase unit, string ammoId)
         {

@@ -6,9 +6,9 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// The coordination pipeline: batches missile orders, estimates each shooter's flight time and
-    /// releases each launch so the salvo lands together. The impact time is fixed at commit and refined
-    /// by observing the anchor's launches. See docs/ARCHITECTURE.md.
+    /// The coordination pipeline. Batches missile orders, estimates each flight time, and releases each launch
+    /// so the salvo lands together. The impact time is fixed at commit, then refined by watching the anchor's
+    /// launches. See docs/ARCHITECTURE.md.
     /// </summary>
     internal static partial class Coordinator
     {
@@ -18,8 +18,8 @@ namespace AutoTOT
         internal static bool Active = true;    // runtime toggle (hotkey / on-screen button)
 
         /// <summary>
-        /// Flight-model trace: how a flight time was computed, where <see cref="VerboseLog"/> covers what
-        /// the coordinator decided. It is most of a traced log, and it runs two extra flight sims per round.
+        /// Flight-model trace: how a flight time was computed (<see cref="VerboseLog"/> covers what the
+        /// coordinator decided). Most of a traced log, and two extra flight sims per round.
         /// </summary>
         internal static bool TraceFlightModel = false;
 
@@ -52,19 +52,18 @@ namespace AutoTOT
 
         private const float NoLaunchStallSim = 120f;       // anchor fired but nothing launched for this long => stall
 
-        // ...unless the shooter is visibly still working toward launch: its launcher is mid cycle, or a
-        // submarine is still rising to the launch ceiling. This ceiling still ends a wedged shooter.
+        // ...unless the shooter is visibly still working toward launch (launcher mid cycle, or a submarine still
+        // rising). This cap still ends a stuck shooter.
         internal const float NoLaunchMaxHoldSim = 300f;
 
         private const float AscentProgressFeet = 3f;       // depth must drop by this much between samples
 
-        // Grace between a boat clearing its launch ceiling and its launcher visibly cycling: the depth block
-        // clears at once, while the launcher takes a few sim seconds and is read through a real-time cache.
-        // It does not rescue a boat that never clears its ceiling.
+        // Grace between a boat clearing its launch ceiling and its launcher visibly cycling. The depth block
+        // clears at once; the launcher takes a few sim seconds and is read through a real-time cache. No help
+        // for a boat that never clears its ceiling.
         private const float PostUnblockGraceSim = 30f;
 
-        // Sampled on a sim cadence, not per frame: a boat rising 2-4 ft/s moves too little per frame to read
-        // as progress.
+        // Sampled on a sim cadence, not per frame: at 2-4 ft/s a boat moves too little per frame to register.
         private const float DepthSampleIntervalSim = 5f;
 
         internal const int PlannerTaskPriority = 1000;     // task priority for planner-issued orders
@@ -97,10 +96,10 @@ namespace AutoTOT
             public int Shots;
             public int Priority;
             public bool IsFormation;
-            // d(arrival)/d(release) = 1 - closingSpeed / effectiveWeaponSpeed: about 1 for a ship, near 0 for
-            // an aircraft closing at its weapon's speed. See Holdability.
+            // d(arrival)/d(release) = 1 - closingSpeed / effectiveWeaponSpeed. About 1 for a ship, near 0 for an
+            // aircraft closing at its weapon's speed. See Holdability.
             public float Holdability = 1f;
-            // Holdability says this order cannot be timed and it is not the anchor: release it when ready.
+            // Cannot be timed (Holdability) and not the anchor: release when ready.
             public bool FireImmediately;
             public float ReleaseLead; // released this far before impact: half the ripple span, all of it when grouped
             public bool Pooled;       // shares its ship's launch clock, so ReleaseLead is the pool's lead
@@ -109,7 +108,7 @@ namespace AutoTOT
             public bool EnvelopeTracked; // launch envelope can change while held; EnvelopeLead is refreshed
             // Launch-envelope part of StartupLead (submarine ascent, aircraft descent); envelope-residual scores it.
             public float EnvelopeLead;
-            // Fire-to-first-launch offset paid once: it moves the release but is not in the arrival-centring span.
+            // Fire-to-first-launch offset, paid once. Moves the release; not part of the arrival-centring span.
             public float StartupLead;
             public bool Grouped;     // ammo forms a missile group (GroupSize>1) => trailing-edge arrival
             public int Waves;        // reload-separated waves the order fires in (1 = no reload needed)
@@ -121,8 +120,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Orders collected but not committed. An AUTO batch is keyed by target and commits on debounce or
-        /// the window cap; a STRIKE batch spans targets and commits only when the player fires it.
+        /// Orders collected but not committed. An AUTO batch is keyed by target and commits on debounce or the
+        /// window cap. A STRIKE batch spans targets and commits only when the player fires it.
         /// </summary>
         private sealed class Batch
         {
@@ -132,8 +131,8 @@ namespace AutoTOT
             public readonly List<Intent> Items = new List<Intent>();
         }
 
-        // PredictAnchorImpact cache, keyed on the ripple state (launches seen, measured cadence), with a
-        // sim-time TTL so shooter and target motion between launches is picked up.
+        // PredictAnchorImpact cache, keyed on ripple state (launches seen, measured cadence). Sim-time TTL, so
+        // motion between launches is picked up.
         internal struct PredictKey : IEquatable<PredictKey>
         {
             public int Launches;        // observed launch count k
@@ -164,8 +163,8 @@ namespace AutoTOT
             public float IniInterval;   // a-priori per-round interval (seed until 2+ launches observed)
             public readonly List<float> LaunchTimes = new List<float>(); // observed launch times (sim s)
 
-            // Shooter position, velocity and heading at each launch, parallel to LaunchTimes. It feeds the
-            // shared impact time, so it is recorded with every gate off.
+            // Shooter position, velocity and heading at each launch, parallel to LaunchTimes. Feeds the shared
+            // impact time, so recorded with every gate off.
             public readonly List<LaunchObservation> LaunchObs = new List<LaunchObservation>();
 
             // The impact anomaly warning fires once per anchor.
@@ -205,9 +204,9 @@ namespace AutoTOT
             public bool LoggedAnchorWait;          // one "waiting for anchor" line per follower
             public bool LoggedEnvelopeResidual;         // one envelope-residual line per anchor
 
-            // Diagnostic state. Whether a follower can be left holding on an anchor that has left
-            // _scheduled: the follower keeps a reference to the anchor object, so the anchor has to
-            // say when it went. -1 = still scheduled. ScheduledAtSim gives a hold its own age.
+            // Diagnostic state: can a follower be left waiting on an anchor that left _scheduled? The follower
+            // keeps a reference to the anchor, so the anchor records when it went (-1 = still scheduled).
+            // ScheduledAtSim gives a hold its own age.
             public float LeftScheduleSim = -1f;
             public bool LoggedOrphan;
             public float ScheduledAtSim = -1f;
@@ -216,16 +215,15 @@ namespace AutoTOT
         /// <summary>The batch's anchor and held items (fired anchors stay in until their ripple finalizes).</summary>
         internal static IReadOnlyList<Scheduled> ScheduledItems => _scheduled;
 
-        // Open batches, keyed by the shared target. The armed strike is deliberately NOT in here:
-        // it has no key, spans targets, and must not be committed by the debounce sweep.
+        // Open batches, keyed by target. The armed strike is NOT in here, on purpose: it has no key, spans
+        // targets, and must not be committed by the debounce sweep.
         private static readonly Dictionary<ObjectBase, Batch> _openBatches = new Dictionary<ObjectBase, Batch>();
 
         private static readonly List<Scheduled> _scheduled = new List<Scheduled>();
 
-        // The armed strike, if any. While one exists every intercepted order joins it instead of a
-        // target-keyed batch, and nothing commits until ExecuteStrike is called: that is what makes
-        // the collection window effectively unbounded, so the player can work through several
-        // formations and several targets at their own pace.
+        // The armed strike, if any. While it exists, every caught order joins it instead of a target batch,
+        // and nothing commits until ExecuteStrike. So the collection window has no limit, and the player can
+        // work through several formations and targets at their own pace.
         private static Batch _strikeBatch;
 
         private static readonly List<ObjectBase> _targetScratch = new List<ObjectBase>();
@@ -234,8 +232,8 @@ namespace AutoTOT
         internal static bool StrikeArmed => _strikeBatch != null;
 
         /// <summary>
-        /// Orders collected into the armed strike from the game's own interface, as <see cref="Shot"/>s, so
-        /// the planner can list which orders were caught.
+        /// Orders caught into the armed strike from the game's own interface, as <see cref="Shot"/>s, so the
+        /// planner can list them.
         /// </summary>
         internal static void CollectStrikeIntents(List<Shot> into)
         {
@@ -251,8 +249,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Drop every collected order at one target, so the planner's remove acts on everything the player
-        /// sees for it. Returns how many were removed.
+        /// Drop every collected order at one target, so the planner's remove covers everything shown for it.
+        /// Returns how many were removed.
         /// </summary>
         internal static int RemoveStrikeIntents(ObjectBase target)
         {
@@ -284,9 +282,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Commit the armed strike and stay armed for the next one; collection ends only when the player
-        /// disarms it, presses CLEAR, or the mission resets. The new batch opens after CommitBatch, so fired
-        /// orders cannot land in it.
+        /// Commit the armed strike and stay armed for the next one. Collection ends only when the player disarms,
+        /// presses CLEAR, or the mission resets. The new batch opens after CommitBatch, so fired orders cannot
+        /// land in it.
         /// </summary>
         internal static void ExecuteStrike()
         {
@@ -305,8 +303,8 @@ namespace AutoTOT
             }
             catch (Exception e)
             {
-                // The strike left _strikeBatch before the commit. Its orders are not put back, since some may
-                // already be committed and would fire twice; the mode stays armed and the log says what happened.
+                // The strike left _strikeBatch before the commit. Its orders are not put back: some may already be
+                // committed and would fire twice. The mode stays armed and the log says what happened.
                 OpenStrikeBatch();
                 Bootstrap.Log.LogError(
                     $"[AutoTOT] strike failed to commit ({b.Items.Count} order(s)), so some or all of it " +
@@ -339,8 +337,8 @@ namespace AutoTOT
         private static readonly HashSet<ShipAmmoKey> _contendedShooters = new HashSet<ShipAmmoKey>();
 
         /// <summary>
-        /// True if this shooter's launcher for this ammo is committed to more targets than it can service in
-        /// parallel, as the last contention check found.
+        /// True if this shooter's launcher for this ammo has more targets than it can serve in parallel (per the
+        /// last contention check).
         /// </summary>
         internal static bool IsContended(ObjectBase unit, string ammoId)
             => unit != null && ammoId != null &&
@@ -360,8 +358,8 @@ namespace AutoTOT
         {
             if (unit == null || ammoId == null) return false;
             if (_channelCappedShooters.Contains(new ShipAmmoKey(unit, ammoId))) return true;
-            // Also answered live, so a budget filled only by planner staging, which never reaches intake or
-            // commit, still shows.
+            // Also answered live, so a budget filled only by planner staging (which never reaches intake or
+            // commit) still shows.
             return GuidanceRoom(unit, ammoId) <= 0;
         }
 
@@ -392,8 +390,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// One observed anchor launch: when it left, the shooter's state at that instant, and the round.
-        /// Lets PredictAnchorImpact integrate from the launch point rather than the shooter's current one.
+        /// One observed anchor launch: when it left, the shooter's state then, and the round. Lets
+        /// PredictAnchorImpact integrate from the launch point, not the shooter's current one.
         /// </summary>
         internal struct LaunchObservation
         {
@@ -455,8 +453,8 @@ namespace AutoTOT
             if (autoAttack) return false;          // only player-issued orders
             if (unit == null || target == null) return false;
             if (!unit.IsPlayerObject) return false;
-            // Grouped by shared target within the collection window: several ships at one target, or one ship
-            // firing several missile types at it.
+            // Grouped by target within the collection window: several ships at one target, or one ship firing
+            // several missile types at it.
 
             Ammunition ammo = unit.getAmmunitionByName(ammoId);
             if (ammo == null || ammo._ap == null || ammo._ap._type != Ammunition.Type.Missile)
@@ -476,10 +474,10 @@ namespace AutoTOT
                 return false;
             }
 
-            // Inside minimum launch range the game turns the ship to unmask and then never fires or ends the
-            // order, so a collected order is refused. Returning true means "the game must not fire this": the
-            // prefix fires the order itself when this returns false. After the auto-off test, so an order the
-            // mod is not collecting reaches the game untouched, as the README promises.
+            // Inside minimum launch range the game turns the ship to unmask, then never fires or ends the order.
+            // So refuse it. Returning true means "the game must not fire this"; on false the prefix lets the game
+            // fire. This comes after the auto-off test, so an order the mod is not collecting reaches the game
+            // untouched.
             if (LaunchEnvelope.IsInsideMinimumRange(unit, ammo._ap, target,
                                                     out float tooCloseNm, out float minNm))
             {
@@ -500,11 +498,11 @@ namespace AutoTOT
                 createdBatch = true;
             }
 
-            // Refuse at intake what the ship can never guide, so the held strike states what will really
-            // launch. Returns true: the order is dropped, not handed to the game.
+            // Refuse at intake what the ship can never guide, so the held strike shows what will actually launch.
+            // Returns true: the order is dropped, not passed to the game.
             int room = GuidanceRoom(unit, ammoId);
-            // Intake side of the channel check: `room` uses the cached cap, the occupancy text a live read of
-            // the sensors. They can disagree during a launcher warm-up.
+            // Intake side of the channel check. `room` uses the cached cap; the occupancy text reads the sensors
+            // live. They can disagree during a launcher warm-up.
             if (VerboseLog)
             {
                 string occ = LauncherFactsSource.GuidanceOccupancyText(unit, ammoId);
@@ -546,7 +544,7 @@ namespace AutoTOT
             });
             InterceptQueued = true;   // held from here on; see InsertEngageTask_Patch
 
-            // Flag channel pressure as the order lands, so a collapsed panel shows it before the rounds leave.
+            // Flag channel pressure now, so a collapsed panel shows it before the rounds leave.
             MarkChannelPressure(batch.Items);
 
             if (VerboseLog)
@@ -555,8 +553,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Whether the last <see cref="TryIntercept"/> got as far as holding its order. The prefix reads it
-        /// when that call throws: a held order must not also go to the game.
+        /// Whether the last <see cref="TryIntercept"/> got as far as holding its order. The prefix reads it if
+        /// that call throws, since a held order must not also go to the game.
         /// </summary>
         internal static bool InterceptQueued;
 
@@ -577,8 +575,8 @@ namespace AutoTOT
         private static int _resetGeneration;
 
         /// <summary>
-        /// Bumped by every <see cref="Reset"/>. UI holding picks compares it, so a staged strike cannot
-        /// survive into the next mission.
+        /// Incremented by every <see cref="Reset"/>. UI that holds picks compares it, so a staged strike cannot
+        /// carry into the next mission.
         /// </summary>
         internal static int ResetGeneration => _resetGeneration;
 
@@ -642,9 +640,9 @@ namespace AutoTOT
                                    LaunchDiagnostics.LastCleanupMs,
                                    LaunchDiagnostics.LastRetireMs);
 
-            // After DrainCompleted and before release, so a commit completed by this frame's results releases
-            // on this tick. Each stage is guarded on its own, like the diagnostics above: one that throws on
-            // every tick must not stop ReleaseDueLaunches, and with it every held order.
+            // After DrainCompleted and before release, so a commit completed by this frame's results releases this
+            // tick. Each stage has its own guard: one that throws every tick must not stop ReleaseDueLaunches,
+            // and with it every held order.
             CoordinatorProfiler.Begin(CoordinatorProfiler.Stage.Pending);
             try { PumpPendingCommits(); }
             catch (Exception e) { ReportStageFault("pending commits", e); }
@@ -695,8 +693,8 @@ namespace AutoTOT
             {
                 Batch b = _openBatches[key];
                 _openBatches.Remove(key);
-                // Removed before the commit, so a commit that throws cannot repeat every tick; its orders were
-                // intercepted and the game will not fire them, so the ones left unscheduled are named.
+                // Removed before the commit, so a throwing commit cannot repeat every tick. The game will not fire
+                // caught orders, so any left unscheduled are named.
                 try { CommitBatch(b); }
                 catch (Exception e) { ReportFailedCommit("batch commit", b.Items, e); }
             }
@@ -707,8 +705,8 @@ namespace AutoTOT
         private static readonly HashSet<string> _stageFaultsLogged = new HashSet<string>();
 
         /// <summary>
-        /// Report a fault one coordinator stage absorbed so the others could run. Once per stage and message per
-        /// mission, with the stack.
+        /// Report a fault one stage absorbed so the others could run. Once per stage and message per mission,
+        /// with the stack.
         /// </summary>
         private static void ReportStageFault(string stage, Exception e)
         {
@@ -720,9 +718,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// A commit threw part way. Its orders were intercepted, so the game will not fire them on its own: name
-        /// the ones that ended up neither scheduled nor pending, so the player can reissue them. Every failed commit
-        /// is reported, since each loses different orders.
+        /// A commit threw part way. The game will not fire caught orders on its own, so name the ones left
+        /// neither scheduled nor pending, for the player to reissue. Every failed commit is reported, since each
+        /// loses different orders.
         /// </summary>
         private static void ReportFailedCommit(string stage, List<Intent> items, Exception e)
         {
@@ -756,10 +754,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// How much an order's arrival moves when its release moves: 1 - closing speed / effective weapon
-        /// speed. The release gate assumes holding delays arrival; for a shooter closing at its weapon's
-        /// speed it does not, and the gate would never open. The weapon speed comes from the flight estimate
-        /// over the current range. Returns 1 when it cannot be computed.
+        /// How much an order's arrival moves when its release moves: 1 - closing speed / effective weapon speed.
+        /// The release gate assumes holding delays arrival. For a shooter closing at its weapon's speed it does
+        /// not, and the gate would never open. Weapon speed comes from the flight estimate over the current range.
+        /// Returns 1 if it cannot be computed.
         /// </summary>
         private static float Holdability(Intent it, float flightEst)
         {
@@ -788,16 +786,15 @@ namespace AutoTOT
         private const float MinHoldability = 0.5f;
 
         /// <summary>
-        /// Commit-time anchor: the order needing the most time (flight + launch-span lead + startup + group
-        /// drag). It releases first, and its real launches set the shared impact. Also logs the verbose
-        /// `commit` line per shot.
+        /// Commit-time anchor: the order needing the most time (flight + launch-span lead + startup + group drag).
+        /// It releases first, and its real launches set the shared impact. Also logs the verbose `commit` line per
+        /// shot.
         /// </summary>
         private static Intent PickAnchor(List<Intent> items, out float maxEnroute)
         {
             maxEnroute = 0f;
             Intent anchor = null;
-            // The runner-up, so an anchor change after a timing change is identifiable rather than read as a
-            // regression.
+            // The runner-up, so an anchor change after a timing change is not mistaken for a regression.
             float runnerUpEnroute = 0f;
             Intent runnerUp = null;
             for (int i = 0; i < items.Count; i++)
@@ -808,8 +805,8 @@ namespace AutoTOT
                 EstSource source;
                 if (it.CommitEstDone)
                 {
-                    // Already resolved by the deferred commit; re-reading the cache could miss and put the
-                    // solve back on this frame.
+                    // Already resolved by the deferred commit. Re-reading the cache could miss and put the solve
+                    // back on this frame.
                     flightEst = it.CommitFlightEst;
                     source = EstSource.DeferredCommit;
                 }
@@ -847,8 +844,8 @@ namespace AutoTOT
                         $"{UnitNaming.SafeName(it.Target)}: flightEst {flightEst:0.0}s, " +
                         $"releaseLead {it.ReleaseLead:0.0}s, startupLead {it.StartupLead:0.0}s, " +
                         $"groupDelay {groupDelay:0.0}s, enroute {needed:0.0}s, " +
-                        // Above the physics time-scale cap a turning ship rotates less per sim second and its
-                        // ripple changes, so the line marks such orders.
+                        // Above the physics cap a turning ship rotates less per sim second and its ripple changes,
+                        // so the line marks such orders.
                         $"compression {GameTime.TimeCompression:0.#}x" +
                         (GameTime.TimeDilation > 1f
                             ? $", dilation {GameTime.TimeDilation:0.0#} PHYSICS APPROXIMATED"
@@ -867,8 +864,8 @@ namespace AutoTOT
 
             MarkUnholdableOrders(items, anchor);
 
-            // Every estimate failed: all orders get an impact of now and release unstaggered. Warned, since
-            // this is not a coordinated strike.
+            // Every estimate failed: all orders get impact = now and release unstaggered. Warned, since this is
+            // not a coordinated strike.
             if (anchor == null && items.Count > 0)
                 Bootstrap.Log.LogWarning(
                     $"[AutoTOT] no anchor: none of the {items.Count} order(s) had a usable flight " +
@@ -877,9 +874,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Mark orders whose arrival does not follow their release, so the gate releases them when ready.
-        /// The anchor stays the longest enroute: followers are delayed to match it, and forcing a closing
-        /// aircraft to anchor puts every other shooter late. Nothing is dropped.
+        /// Mark orders whose arrival does not follow their release, so the gate releases them when ready. The
+        /// anchor stays the longest enroute: followers are delayed to match it, and making a closing aircraft the
+        /// anchor puts every other shooter late. Nothing is dropped.
         /// </summary>
         private static void MarkUnholdableOrders(List<Intent> items, Intent anchor)
         {
@@ -898,9 +895,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Commit checks, in order: drop orders that can no longer fire, trim to guidance channels, report
-        /// the magazine. Anchor selection needs the final shot counts, so it runs afterwards. This is the
-        /// only check for orders issued in the game's own interface. False, with a warning, when nothing survives.
+        /// Commit checks, in order: drop orders that can no longer fire, trim to guidance channels, report the
+        /// magazine. Anchor selection needs the final shot counts, so it runs after. The only check for orders
+        /// from the game's own interface. False, with a warning, when nothing survives.
         /// </summary>
         private static bool TryPrepareCommit(List<Intent> items)
         {
@@ -931,8 +928,8 @@ namespace AutoTOT
             foreach (Intent it in b.Items)
                 PrepareIntent(it);
 
-            // The estimates are queued now and collected on a later tick (Coordinator.Pending.cs), so a large
-            // strike does not freeze the frame.
+            // Estimates are queued now and collected on a later tick (Coordinator.Pending.cs), so a large strike
+            // does not freeze the frame.
             BeginCommit(b.Items, planner: false, isStrike: b.IsStrike);
         }
 
@@ -951,8 +948,8 @@ namespace AutoTOT
             => it.Grouped ? FiniteOrZero(FlightTime.GroupFormingDelay(it.Unit, it.AmmoId, it.Target, span)) : 0f;
 
         /// <summary>
-        /// A lead that is not a real number reads as none. A NaN lead would make every release gate false
-        /// (<c>timeLeft &lt;= NaN</c>), holding the order until the mission ends.
+        /// A lead that is not a real number counts as none. A NaN lead makes every release test false
+        /// (<c>timeLeft &lt;= NaN</c>) and holds the order until the mission ends.
         /// </summary>
         private static float FiniteOrZero(float seconds) => GameMath.IsFinite(seconds) ? seconds : 0f;
 
@@ -970,21 +967,19 @@ namespace AutoTOT
             LauncherFactsSource.Facts fFacts = LauncherFactsSource.Get(it.Unit, it.AmmoId);
             // Every order, even a single shot, pays PreLaunchDelay plus the expected reaction draw before round 1.
             if (fFacts.Valid) it.StartupLead = fFacts.StartupDelay;
-            // A submerged boat must rise to launch depth and cycle hatches first. Folded into StartupLead,
-            // which drives anchor selection and follower timing, so such a boat usually becomes the anchor,
-            // which is right: its launch time is the uncertain one. envelope-sim logs the predicted transit
-            // for comparison with envelope-track.
+            // A submerged boat must first rise to launch depth and cycle hatches. This goes into StartupLead, which
+            // drives anchor choice and follower timing, so such a boat usually becomes the anchor. That is right:
+            // its launch time is the uncertain one. envelope-sim logs the predicted transit to compare with
+            // envelope-track.
             System.Text.StringBuilder ascTrace = VerboseLog ? new System.Text.StringBuilder() : null;
             it.EnvelopeLead = FiniteOrZero(LaunchEnvelope.TimeToReady(it.Unit, it.AmmoId, ascTrace));
             it.StartupLead += it.EnvelopeLead;
-            // Tracked for every platform whose launch envelope can change while held: an aircraft can climb
-            // out of its band, a boat can be ordered deeper. Surface ships are ready where they stand. For a
-            // too-low aircraft LaunchEnvelope returns 0 by design, so the commit value cannot tell ready from
-            // unmodelled.
+            // Tracked for every platform whose envelope can change while held: an aircraft can climb out of its
+            // band, a boat can be ordered deeper. Surface ships are ready where they are. For a too-low aircraft
+            // LaunchEnvelope returns 0 by design, so the commit value cannot tell ready from unmodelled.
             it.EnvelopeTracked = it.EnvelopeLead > 0f
                               || it.Unit is Aircraft || it.Unit is Submarine;
-            // Platform agnostic, and printed for a zero result too: a zero that prints nothing looks like a
-            // model that never ran.
+            // For every platform, and printed even when zero: a silent zero looks like a model that never ran.
             if (VerboseLog && ascTrace != null && ascTrace.Length > 0)
             {
                 Bootstrap.Log.LogInfo(
@@ -1003,16 +998,15 @@ namespace AutoTOT
             int readyRounds = (f.ReadyRounds > 0) ? f.ReadyRounds : n;
             int wave1 = Mathf.Min(n, readyRounds);
 
-            // A group holds MaxGroupSize rounds and the rest stay on the rails, so wave 1 is capped there.
-            // Two shooters sharing one group are not modelled; the HUD warns instead (Hud.RecomputeGroupSharing).
+            // A group holds MaxGroupSize rounds and the rest stay on the rails, so wave 1 is capped there. Two
+            // shooters sharing one group are not modelled; the HUD warns instead (Hud.RecomputeGroupSharing).
             if (f.CanGroup && f.MaxGroupSize > 1 && wave1 > f.MaxGroupSize) wave1 = f.MaxGroupSize;
 
             it.AnchorShots = wave1;   // anchoring keys on wave 1; later waves arrive separately
 
-            // Release lead: grouped missiles land together at the ripple's trailing edge, so the lead is the
-            // full ripple span; independent salvos spread over the ripple, so the lead is half the span,
-            // centring them on the time on target. The group flag comes from the ammo parameters, so modded
-            // missiles work.
+            // Release lead. Grouped missiles land together at the ripple's end: lead = full span. Independent
+            // salvos spread over the ripple: lead = half the span, centring them on the time on target. The group
+            // flag comes from the ammo parameters, so modded missiles work.
             AmmunitionParameters ap = it.Unit?.getAmmunitionByName(it.AmmoId)?._ap;
             it.Grouped = ap != null && ap._maxGroupSize > 1 && wave1 > 1;
             it.ReleaseLead = it.Grouped
@@ -1049,16 +1043,16 @@ namespace AutoTOT
         };
 
         /// <summary>
-        /// Centre each ship's pooled ripple on the time on target, instead of each order's own. A ship fires
-        /// every round of one SystemName on one clock, SharedLaunchInterval apart, across all its launchers
-        /// and orders (WeaponSystemLauncher.cs:730-751), so centring each order alone left the second late.
+        /// Centre each ship's pooled ripple on the time on target, not each order's own. A ship fires every round
+        /// of one SystemName on one clock, SharedLaunchInterval apart, across all its launchers and orders
+        /// (WeaponSystemLauncher.cs:730-751). Centring each order alone left the second one late.
         ///
         /// For a pool of N rounds, where order j fires n_j of them and its flight is Delta_j shorter than the longest:
         ///
         ///   lead = (N - 1) / 2 * interval  -  sum(n_j * Delta_j) / N
         ///
-        /// An order joins the pool while its first round falls due before the pooled rounds drain. Runs after
-        /// the flight estimates and before anchor election. Grouped salvos are left alone.
+        /// An order joins the pool if its first round is due before the pooled rounds drain. Runs after the
+        /// flight estimates, before anchor election. Grouped salvos are left alone.
         /// </summary>
         private static void PoolSharedLaunchClock(List<Intent> items)
         {
@@ -1089,8 +1083,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Split one ship's orders on one clock into the pools that will actually share it, and give
-        /// each pool its lead. The range indexes <see cref="_clockScratch"/>, longest flight first.
+        /// Split one ship's orders on one clock into the pools that will actually share it, and give each pool its
+        /// lead. The range indexes <see cref="_clockScratch"/>, longest flight first.
         /// </summary>
         private static void PoolClockRun(int runStart, int runEnd)
         {
@@ -1127,7 +1121,7 @@ namespace AutoTOT
                     end++;
                 }
                 if (end - start >= 2) ApplyClockPool(where, head.Clock, start, end, rounds, interval, longest);
-                // Logged so an order left on its own lead is distinguishable from a pass that never ran.
+                // Logged so an order left on its own lead can be told from a pass that never ran.
                 if (VerboseLog && end < runEnd)
                 {
                     Intent next = _clockScratch[end].It;
@@ -1180,8 +1174,8 @@ namespace AutoTOT
             foreach (Intent it in items)
             {
                 Scheduled s = new Scheduled { Item = it, ImpactAtSim = baseImpact, ScheduledAtSim = GameClock.SimNow() };
-                // Seed from the commit estimate; without it the first release pass would re-solve every order
-                // on the main thread.
+                // Seed from the commit estimate, or the first release pass would re-solve every order on the main
+                // thread.
                 if (it.CommitFlightEst > FlightTime.MinValidSeconds)
                 {
                     s.LastFlightEst = it.CommitFlightEst;
@@ -1209,8 +1203,8 @@ namespace AutoTOT
                     followers.Add(s);
                 }
                 anchorSched.Followers = followers;
-                // Every target in the set: followers' live impacts are rewritten regardless of target, so
-                // every board row must be too.
+                // Every target in the set: followers' live impacts are rewritten whatever their target, so every
+                // board row must be too.
                 anchorSched.BoardTargets = targets;
             }
 
@@ -1241,8 +1235,8 @@ namespace AutoTOT
             }
         }
 
-        // Remove the board row of a target left with no scheduled or fired item, when a held launch is
-        // dropped before release.
+        // When a held launch is dropped before release, remove the board row of a target left with no scheduled
+        // or fired item.
         private static void DropImpactDataIfUnscheduled(ObjectBase target)
         {
             if (target == null) return;

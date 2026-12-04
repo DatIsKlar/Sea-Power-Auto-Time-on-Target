@@ -18,9 +18,9 @@ namespace AutoTOT
             new List<LauncherProbe.LauncherView>();
 
         /// <summary>
-        /// Trace each launcher's state machine for the whole life of an order: every transition, how long the
-        /// previous state held, and the shot count. It shows which state an order-to-first-round delay sits
-        /// in, and covering the whole order shows a mid-ripple ship turn. Transitions only; verbose only.
+        /// Trace each launcher's state machine for the whole order: every transition, how long the previous state
+        /// lasted, and the shot count. Shows which state an order-to-first-round delay sits in, and any mid-ripple
+        /// ship turn. Transitions only; verbose only.
         /// </summary>
         private static void SampleEngageStates(float simNow)
         {
@@ -86,10 +86,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Training context for the engage-state line: the target's bearing relative to the ship's head, and
-        /// whether the ship is steering. It tells an arc problem from a launcher problem (a Kynda's SS-N-3
-        /// bears only through two 30-degree beam windows). A relative bearing rather than an arc test, since
-        /// targetIsInFiringArc needs an intercept point that does not exist before launch.
+        /// Training context for the engage-state line: the target's bearing relative to the bow, and whether the
+        /// ship is steering. Tells an arc problem from a launcher problem (a Kynda's SS-N-3 only bears through two
+        /// 30° beam windows). A relative bearing, not an arc test, since targetIsInFiringArc needs an intercept
+        /// point that does not exist before launch.
         /// </summary>
         private static string Unmasking(LaunchExpectation e)
         {
@@ -120,8 +120,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// True while a tracked friendly round is still flying at this target. For the engagement board's
-        /// prune, which runs on the tick and cannot use the display scratch.
+        /// True while a tracked friendly round is still flying at this target. For the board's prune, which runs
+        /// on the tick and cannot use the display scratch.
         /// </summary>
         internal static bool HasInFlightAt(ObjectBase target)
         {
@@ -137,8 +137,8 @@ namespace AutoTOT
 
 #if LIVETEST
         /// <summary>
-        /// True while any round AutoTOT fired is still flying, whatever it is aimed at now. Not per target: a
-        /// seeker that switches to a formation sibling leaves <see cref="HasInFlightAt"/> false while the round flies.
+        /// True while any round AutoTOT fired is still flying, whatever it now aims at. Not per target: after a
+        /// seeker switches to another ship in the formation, <see cref="HasInFlightAt"/> is false while it flies.
         /// </summary>
         internal static bool AnyCoordinatedInFlight()
         {
@@ -263,9 +263,9 @@ namespace AutoTOT
             typeof(GameTime).GetProperty("simulationTick", BindingFlags.Static | BindingFlags.Public);
 
         /// <summary>
-        /// Once a frame, the pitch rate the game's drag function reads on that frame's last tick, pooled into
-        /// one-second rows. With the motor off the drag's stall term is convex in the rate, so tick-to-tick
-        /// jitter raises drag above what the mean rate gives.
+        /// Once a frame, the pitch rate the game's drag reads on that frame's last tick, pooled into one-second
+        /// rows. Motor off, the stall term is convex in the rate, so tick-to-tick jitter raises drag above what the
+        /// mean rate gives.
         ///
         /// Fields: t:frames:meanRate:sdRate:minRate:maxRate:shareAtOrBelowZero:meanSquare:squareAtMeanRate:
         /// meanPitch:meanSpeedKn:ticksPerFrame. t is whole seconds since launch; rate and pitch use the
@@ -330,9 +330,9 @@ namespace AutoTOT
         /// <summary>
         /// Record the live trajectory and target state. Fields:
         /// t:px:py:pz:speed:pitch:heading:stage:flatM:slantM:tx:ty:tz:targetCourse:targetSpeed:groupActive:
-        /// groupLeader:groupSpeed:dragTargetAltU (Unity units for positions, metres for distances), on the
-        /// sim-track and track cadence. dragTargetAltU is the game's y3 (Missile.cs:3170-3175), the altitude
-        /// CalculateDrag is given: the CurrentTarget's, or the round's own when CurrentTarget is null.
+        /// groupLeader:groupSpeed:dragTargetAltU (positions in Unity units, distances in metres), on the sim-track
+        /// cadence. dragTargetAltU is the game's y3 (Missile.cs:3170-3175), the altitude CalculateDrag gets: the
+        /// CurrentTarget's, or the round's own when CurrentTarget is null.
         /// </summary>
         private static void MaybeRecordFlightTrack(WeaponBase w, ObjectBase tgt, FlightSample s,
                                                    float simNow)
@@ -373,10 +373,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Record the moment the drag target altitude changes hands, into StageEvents with a
-        /// `seekOn,echo>seekOn,echo` token. CurrentTarget is null only when the seeker is on, holds no echo
-        /// and the ammunition declares no TargetMemory (WeaponBase.cs:362); the round's own altitude then
-        /// feeds CalculateDrag, which swings the lift-induced term sharply. A sampled series cannot pin that moment.
+        /// Record when the drag target altitude switches, into StageEvents with a `seekOn,echo>seekOn,echo` token.
+        /// CurrentTarget is null only when the seeker is on, has no echo, and the ammo declares no TargetMemory
+        /// (WeaponBase.cs:362). The round's own altitude then feeds CalculateDrag, which swings the lift term
+        /// sharply. A sampled series cannot pin that moment.
         /// </summary>
         private static void MaybeRecordSeekerEvent(WeaponBase w, ObjectBase tgt, FlightSample s,
                                                    float simNow)
@@ -442,9 +442,9 @@ namespace AutoTOT
             typeof(Missile).GetField("_launchArcComplete", BindingFlags.Instance | BindingFlags.NonPublic);
 
         /// <summary>
-        /// Recompute Missile.SetMissileCourse's surface-target pre-apex guard (Missile.cs:2559-2581) from the
-        /// live waypoint, term for term, and record it with its inputs from launch on. The discrete state is
-        /// keyed every frame; on a change the previous frame is written too, so both sides of a transition survive.
+        /// Recompute Missile.SetMissileCourse's surface-target pre-apex guard (Missile.cs:2559-2581) from the live
+        /// waypoint, term for term, and record it with its inputs from launch on. The discrete state is checked
+        /// every frame; on a change the previous frame is written too, so both sides of a transition are kept.
         /// </summary>
         private static void RecordGuardTrack(WeaponBase w, FlightSample s, float simNow)
         {
@@ -467,7 +467,7 @@ namespace AutoTOT
             if (f.HasTarget) f.TgtType = m.CurrentTarget._type;
             f.InGroup = m._inMissileGroup;
             f.Intercept = m._targetInterceptPosition.ToUnity();
-            // What the game builds the intercept point from, beside where the target really is; every frame.
+            // What the game builds the intercept point from, beside where the target actually is; every frame.
             f.KnownTgt = m._currentKnownTargetPosition;
             f.KnownVel = m._lastKnownTargetVelocity;
             ObjectBase intended = m.CurrentIntendedTargetObject;
@@ -634,10 +634,10 @@ namespace AutoTOT
         private static readonly System.Globalization.CultureInfo CellInv = System.Globalization.CultureInfo.InvariantCulture;
 
         /// <summary>
-        /// The speed a surface target is converging on, beside its current speed. Vessel.OnFixedUpdate
-        /// refreshes the wanted speed each tick; applyMainThrust caps it for sea state and rudder and
-        /// accelerates toward it, or multiplies speed by _linearDamping (LinearDrag^fixedDeltaTime, fixed at
-        /// spawn) while at or above it (Vessel.cs:352-436).
+        /// The speed a surface target is converging on, next to its current speed. Vessel.OnFixedUpdate refreshes
+        /// the wanted speed each tick. applyMainThrust caps it for sea state and rudder, then accelerates toward
+        /// it, or multiplies speed by _linearDamping (LinearDrag^fixedDeltaTime, fixed at spawn) while at or above
+        /// it (Vessel.cs:352-436).
         /// </summary>
         internal struct SpeedCommand
         {
@@ -723,9 +723,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Preformatted <c>.result</c> lines: where the round is at first sighting, against every cell of
-        /// the weapon system it left from and against the launching ship's centre, and whether the
-        /// launcher the mod picks by firing arc is the one it left.
+        /// Preformatted <c>.result</c> lines: the round's first-sighting position against every cell of its weapon
+        /// system and against the ship's centre, and whether the launcher the mod picks by firing arc is the one
+        /// it left from.
         /// </summary>
         internal static string DescribeLaunchCell(WeaponBase w, ObjectBase tgt)
         {

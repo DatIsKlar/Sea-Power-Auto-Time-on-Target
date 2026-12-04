@@ -3,8 +3,8 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Hud (partial): visual styling, meaning the palette sampled from the game's own panels, texture helpers
-    /// and one-time GUIStyle construction. No layout or input logic.
+    /// Hud (partial): visual styling. The palette sampled from the game's own panels, texture helpers, and
+    /// one-time GUIStyle construction. No layout or input logic.
     /// </summary>
     internal sealed partial class Hud
     {
@@ -74,8 +74,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Set all eight IMGUI states of a button-shaped style at once: each `on` twin mirrors its plain
-        /// state, and the text colour splits only between resting (normal, focused) and engaged (hover, active).
+        /// Set all eight IMGUI states of a button-like style at once. Each `on` twin copies its plain state; text
+        /// colour differs only between resting (normal, focused) and engaged (hover, active).
         /// </summary>
         private static void SetStates(GUIStyle st, Texture2D normal, Texture2D hover,
                                       Texture2D active, Texture2D focused,
@@ -250,9 +250,9 @@ namespace AutoTOT
         private GUIStyle _prevVBar, _prevVThumb, _prevHBar, _prevHThumb;
 
         /// <summary>
-        /// Put the shared skin back if a draw threw between the push and the pop, then decline the exception.
-        /// An exception filter, so the restore runs before the stack unwinds; otherwise every other IMGUI
-        /// window keeps this panel's scrollbars for the rest of the session.
+        /// Restore the shared skin if a draw threw between push and pop, then decline the exception. An exception
+        /// filter, so the restore runs before the stack unwinds. Otherwise every other IMGUI window keeps this
+        /// panel's scrollbars for the rest of the session.
         /// </summary>
         private bool RestoreSharedSkin()
         {

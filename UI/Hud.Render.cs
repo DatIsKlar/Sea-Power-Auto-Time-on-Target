@@ -369,11 +369,10 @@ namespace AutoTOT
                 GUI.color = Color.white;
             }
 
-            // Fire-control channel limit: a radio-command round that cannot join a group holds a channel for
-            // its whole flight, so the picker clamps the row to what the ship can guide. These notes show
-            // whether or not the row is ticked; the plain at-cap note needs a tick and tests `>=`, since the
-            // + button clamps and `>` is never reached. Each is one short clause, because at the limit it
-            // shows most of the time.
+            // Fire-control channel limit. A radio-command round that cannot join a group holds a channel for its
+            // whole flight, so the picker clamps the row to what the ship can guide. These notes show ticked or
+            // not. The plain at-cap note needs a tick and tests `>=`, since the + button clamps and `>` never
+            // happens. Each note is one short clause, because at the limit it shows most of the time.
             if (r.ChannelCap < int.MaxValue)
             {
                 int cap = r.ChannelCap;
@@ -548,9 +547,8 @@ namespace AutoTOT
         private readonly System.Text.StringBuilder _orderLine = new System.Text.StringBuilder();
 
         /// <summary>
-        /// The per-order breakdown under one target: one line per shooter listing every missile it fires
-        /// there. Staged rows and in-game orders are grouped separately, so a line's in-game marker is true
-        /// of the whole line.
+        /// Per-order breakdown under one target: one line per shooter, listing every missile it fires there.
+        /// Staged rows and in-game orders are grouped apart, so a line's in-game marker applies to the whole line.
         /// </summary>
         private void DrawStrikeOrderLines(ObjectBase target, List<Coordinator.Shot> collected)
         {
@@ -614,9 +612,9 @@ namespace AutoTOT
         private readonly List<ObjectBase> _strikeTargetScratch = new List<ObjectBase>();
 
         /// <summary>
-        /// Height of the strike section: its header row plus the scrolling list, which asks only for what its
-        /// current contents need. The section is anchored to the bottom of the shared list budget and grows
-        /// upward, so the commit row below stays put.
+        /// Height of the strike section: header row plus the scrolling list, sized to its current contents. The
+        /// section is anchored to the bottom of the shared list budget and grows upward, so the commit row below
+        /// stays put.
         /// </summary>
         private float StrikeSectionHeight()
         {
@@ -712,8 +710,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The commit row. Exactly one solid green button is on screen: the staged strike if anything is
-        /// staged, else the target in front of the player. Direct fire stays available either way.
+        /// The commit row. Exactly one solid green button shows: the staged strike if anything is staged, else
+        /// the current target. Direct fire stays available either way.
         /// </summary>
         /// <param name="canStage">A target and a checked row: + TARGET can stage something.</param>
         /// <param name="canFire">A target and a checked row not already staged at it: direct fire would fire

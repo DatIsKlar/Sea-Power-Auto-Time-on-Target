@@ -8,12 +8,11 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Unattended in-game test driver, live test build only. When <c>BepInEx/AutoTOT-livetest/plan.ini</c>
-    /// exists at startup it is consumed (renamed to <c>plan.running</c>), and this component walks the game
-    /// from the main menu into the named mission, fires the listed shots, waits for every round to land or
-    /// die, writes a result file and quits. Every step calls the method the game's own button calls. Driven
-    /// by <c>tools/livetest/run.sh</c>; plan keys are in tools/livetest/plans/README.md. Every state has a
-    /// wall-clock timeout.
+    /// Unattended in-game test driver (live test build only). If <c>BepInEx/AutoTOT-livetest/plan.ini</c> exists
+    /// at startup, it is consumed (renamed to <c>plan.running</c>). This component then walks the game from the
+    /// main menu into the named mission, fires the listed shots, waits for every round to land or die, writes a
+    /// result file and quits. Each step calls the method the game's own button calls. Every state has a
+    /// wall-clock timeout. Driven by <c>tools/livetest/run.sh</c>; plan keys are in tools/livetest/plans/README.md.
     /// </summary>
     internal sealed partial class LiveTestRunner : MonoBehaviour
     {
@@ -314,10 +313,9 @@ namespace AutoTOT
         private bool[] _manualDone;
 
         /// <summary>
-        /// ManualAtInbound lines: once a missile threatens the named ship inside its SAM's range, issue the
-        /// SAM order as the game's own attack order does (InsertEngageTask, autoAttack false,
-        /// GetEngagePriority), without the coordinator's bypass, so the prefix sees a player order. Each line
-        /// fires once.
+        /// ManualAtInbound lines: once a missile threatens the named ship inside its SAM's range, issue the SAM
+        /// order like the game's attack order (InsertEngageTask, autoAttack false, GetEngagePriority), without the
+        /// coordinator's bypass, so the prefix sees a player order. Each line fires once.
         /// </summary>
         private void TickManualOrders()
         {
@@ -400,9 +398,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Turn the plan's shot lines into coordinator shots, repeating the planner's row checks (ammo aboard
-        /// and a missile, matches the target, inside the launch band), so a bad plan is rejected at once.
-        /// False after failing the run.
+        /// Turn the plan's shot lines into coordinator shots, repeating the planner's row checks (ammo aboard and
+        /// a missile, matches the target, inside the launch band), so a bad plan fails at once. False after
+        /// failing the run.
         /// </summary>
         private bool ResolveShots()
         {
@@ -464,8 +462,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Every missile aboard this shooter and whether it can be used against this target: modded loadouts
-        /// are not in the game's files, and plans pin ammunition by name.
+        /// Every missile aboard this shooter, and whether it can engage this target. Modded loadouts are not in
+        /// the game's files, and plans name ammo explicitly.
         /// </summary>
         private static void LogInventory(ObjectBase unit, ObjectBase target)
         {
@@ -505,9 +503,9 @@ namespace AutoTOT
         private float _lastHoldLog = -1f;
 
         /// <summary>
-        /// Delay firing until the geometry is right: `HoldUntilSec` waits a span of sim time from mission
-        /// start, and `HoldUntilRangeNm` waits for one shooter to close inside a range of its shot's target.
-        /// The range form lets one mission test a closing aircraft as anchor or as follower.
+        /// Delay firing until the geometry is right. `HoldUntilSec` waits a span of sim time from mission start.
+        /// `HoldUntilRangeNm` waits for one shooter to close inside a range of its target. The range form lets one
+        /// mission test a closing aircraft as anchor or as follower.
         /// </summary>
         private bool HoldSatisfied()
         {

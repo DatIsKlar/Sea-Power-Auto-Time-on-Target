@@ -69,7 +69,7 @@
   </Target>
 
   <!-- The live test runner drives menus, loads missions and quits the game when a plan file exists,
-       so the Workshop build leaves it out. -p:LiveTest=true (what LIVETEST=1 ./install.sh passes)
+       so the Workshop build leaves it out. -p:LiveTest=true
        compiles it in, defines LIVETEST, and builds into its own folders so the two builds never
        share an output or an intermediate file. -->
   <PropertyGroup Condition="'$(LiveTest)' == 'true'">

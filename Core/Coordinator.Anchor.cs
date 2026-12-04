@@ -7,23 +7,23 @@ namespace AutoTOT
 {
     /// <summary>
     /// Observation anchoring: watch what the anchor actually launches and move the shared impact to match,
-    /// rather than trusting the commit estimate. The release half is in Coordinator.Release.cs.
+    /// instead of trusting the commit estimate. Release is in Coordinator.Release.cs.
     /// </summary>
     internal static partial class Coordinator
     {
         /// <summary>
-        /// The shared impact extrapolated from the anchor's launches: the last round's launch time (observed,
-        /// or projected from the measured cadence) plus its flight estimate, minus the centring lead for
-        /// non-grouped salvos. Returns the entry's current impact until a launch and a valid estimate exist.
+        /// The shared impact extrapolated from the anchor's launches: the last round's launch time (observed, or
+        /// projected from the measured cadence) plus its flight estimate, minus the centring lead for non-grouped
+        /// salvos. Returns the current impact until a launch and a valid estimate exist.
         ///
-        /// Rule: <b>pair a launch time with a flight estimate valid at that launch time.</b> A round already
-        /// away uses an estimate integrated from its recorded <see cref="FlightTime.LaunchState"/>; a round
-        /// still to come uses a launch time extrapolated from the cadence (clamped to now) and an estimate
-        /// from the shooter's current position. Ships and aircraft run the same code, so the impact cannot step.
+        /// Rule: <b>pair a launch time with a flight estimate valid at that launch time.</b> A round already away
+        /// uses an estimate from its recorded <see cref="FlightTime.LaunchState"/>. A round still to come uses a
+        /// launch time from the cadence (clamped to now) and an estimate from the shooter's current position.
+        /// Ships and aircraft run the same code, so the impact cannot jump.
         /// </summary>
         /// <param name="centeringOverride">
-        /// Centring to use instead of the commit-time <see cref="Intent.ReleaseLead"/>; negative means use
-        /// the commit value, which is every caller but the stall finalizer.
+        /// Centring to use instead of the commit-time <see cref="Intent.ReleaseLead"/>. Negative means use the
+        /// commit value (every caller except the stall finalizer).
         /// </param>
         private static float PredictAnchorImpact(Scheduled a, Intent it, int k, int n, float interval,
                                                  float simNow, out AnchorPredictTerms terms,
@@ -61,11 +61,11 @@ namespace AutoTOT
             // ImpactAtSim. Tested after the launch-state estimate, which needs no live one once every round is away.
             if (!fromLaunchState && est <= FlightTime.MinValidSeconds) return a.ImpactAtSim;
             float flight = fromLaunchState ? snapshot : est;
-            // An independent salvo releases half a ripple early and the prediction subtracts that half back.
-            // ReleaseLead describes the ordered salvo; a stalled ripple passes what the launches actually
-            // spanned. A pooled anchor's rounds are not one contiguous ripple, so its centre is measured from
-            // the pool's first round, which is the anchor's: impact = first launch + pooled lead + PoolDelta
-            // + flight, written as a centring so the anchor-slide line still adds up. See PoolSharedLaunchClock.
+            // An independent salvo releases half a ripple early, and the prediction subtracts that half back.
+            // ReleaseLead describes the ordered salvo; a stalled ripple passes the span the launches actually covered.
+            // A pooled anchor's rounds are not one continuous ripple, so its centre is measured from the pool's
+            // first round (the anchor's): impact = first launch + pooled lead + PoolDelta + flight. Written as a
+            // centring so the anchor-slide line still adds up. See PoolSharedLaunchClock.
             float lead = centeringOverride >= 0f ? centeringOverride : it.ReleaseLead;
             float centering = it.Grouped ? 0f
                             : it.Pooled ? span - lead - it.PoolDelta
@@ -86,8 +86,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Flight estimate for a launched round, integrated from its shooter's state at launch; -1 when none
-        /// was recorded. Memoised on the observation, since it is a constant of the launch.
+        /// Flight estimate for a launched round, from its shooter's state at launch; -1 if none was recorded.
+        /// Memoised on the observation, since it is fixed per launch.
         /// </summary>
         private static float LaunchStateEstimate(Scheduled a, Intent it, int index, float liveEst)
         {
@@ -113,9 +113,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Launcher-intent form for callers without a <see cref="Scheduled"/> (the shortfall accounting): a
-        /// launcher mid cycle, or a submarine still below its launch ceiling. It cannot tell a climbing boat
-        /// from a parked one, so callers need their own absolute bound.
+        /// The launcher-intent version, for callers without a <see cref="Scheduled"/> (shortfall accounting): a
+        /// launcher mid cycle, or a submarine still below its launch ceiling. It cannot tell a climbing boat from
+        /// a parked one, so callers need their own absolute cap.
         /// </summary>
         internal static bool ShooterStillWorking(ObjectBase unit, string ammoId)
         {
@@ -125,14 +125,16 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// True while a shooter that has launched nothing is still visibly working toward its first round, so
-        /// the no-launch stall holds past <see cref="NoLaunchStallSim"/>, up to
-        /// <see cref="NoLaunchMaxHoldSim"/>. Signals, in order: the launcher is mid cycle
-        /// (<see cref="LauncherFactsSource.IsPreparingToFire"/>); a depth-blocked submarine has risen since
-        /// the last sample; or it cleared the block within <see cref="PostUnblockGraceSim"/>, covering the
-        /// handoff between the first two. An idle launcher or a boat parked below its ceiling does not count,
-        /// so a stuck order still ends. Named apart from
-        /// <see cref="ShooterStillWorking(ObjectBase, string)"/> because the two answer different questions.
+        /// True while a shooter that has launched nothing is visibly working toward its first round. The
+        /// no-launch stall then holds past <see cref="NoLaunchStallSim"/>, up to <see cref="NoLaunchMaxHoldSim"/>.
+        /// Signals, in order:
+        /// <list type="number">
+        /// <item>the launcher is mid cycle (<see cref="LauncherFactsSource.IsPreparingToFire"/>);</item>
+        /// <item>a depth-blocked submarine has risen since the last sample;</item>
+        /// <item>it cleared the block within <see cref="PostUnblockGraceSim"/> (covers the handoff between 1 and 2).</item>
+        /// </list>
+        /// An idle launcher or a boat parked below its ceiling does not count, so a stuck order still ends. Named
+        /// apart from <see cref="ShooterStillWorking(ObjectBase, string)"/>, which answers a different question.
         /// </summary>
         internal static bool AnchorStillWorking(Scheduled a, Intent it, float simNow)
         {
@@ -143,11 +145,11 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The mid-ripple form of <see cref="AnchorStillWorking"/>, for an anchor with rounds away: the launcher's
-        /// own intent, bounded by <see cref="NoLaunchMaxHoldSim"/> as before. The ascent verdict is left out because
-        /// it stops updating at the first launch, and it is usually true then (a boat or an aircraft inside its
-        /// post-unblock grace, or a ship whose round was credited before the first sample): read mid-ripple it kept
-        /// a stalled ripple open, and the shared impact sliding later with it, until the 300 s cap.
+        /// The mid-ripple version of <see cref="AnchorStillWorking"/>, for an anchor with rounds away: the
+        /// launcher's own intent, capped by <see cref="NoLaunchMaxHoldSim"/>. The ascent verdict is left out. It
+        /// stops updating at the first launch and is usually true then (a boat or aircraft inside its post-unblock
+        /// grace, or a ship credited before the first sample). Read mid-ripple, it kept a stalled ripple open, and
+        /// the shared impact sliding later, until the 300 s cap.
         /// </summary>
         private static bool AnchorStillCycling(Scheduled a, Intent it, float simNow)
         {
@@ -208,9 +210,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Aircraft half of <see cref="SampleShooterProgress"/>. <see cref="Scheduled.LastDepthFt"/> holds
-        /// the altitude here: depth and altitude both decrease toward the launch envelope, so the progress
-        /// test is the same. False when the shooter is not a readable aircraft.
+        /// Aircraft half of <see cref="SampleShooterProgress"/>. <see cref="Scheduled.LastDepthFt"/> holds altitude
+        /// here: both depth and altitude decrease toward the launch envelope, so the progress test is the same.
+        /// False when the shooter is not a readable aircraft.
         /// </summary>
         private static bool SampleAircraftProgress(Scheduled a, Intent it, float simNow,
                                                    bool maintainVerdict)
@@ -235,9 +237,9 @@ namespace AutoTOT
                     $" | roll {s.RollDeg:+0.0;-0.0}deg hdg {s.HeadingDeg:0}deg" +
                     (float.IsNaN(s.OffBoreDeg) ? "" :
                         $" offBore {s.OffBoreDeg:+0;-0}deg rng {s.RangeKm:0.0}km") +
-                    // The game's own terms: EngageSurfaceContact refuses on `!_directPoint && PitchAngle <
-                    // -10`, plus a dive-attack pitch-rate gate re-enabled at `|PitchError| < 3`. Printed
-                    // beside our pitch so the sign conventions can be compared.
+                    // The game's terms: EngageSurfaceContact refuses on `!_directPoint && PitchAngle < -10`, plus a
+                    // dive-attack pitch-rate gate that re-opens at `|PitchError| < 3`. Printed next to our pitch to
+                    // compare sign conventions.
                     (s.HasMotion
                         ? $" | mcPitch {s.McPitchAngle:+0.0;-0.0} rate {s.McPitchRate:+0.0;-0.0}" +
                           $" err {s.McPitchError:+0.0;-0.0} directPoint {s.McDirectPoint}"
@@ -265,10 +267,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Observation anchoring. The anchor (longest enroute) releases first; its actual launches give the
-        /// live cadence and rewrite the shared impact every held order releases against. A grouped salvo
-        /// lands when its last round's solo flight ends (MissileGroup.cs:106-141, Missile.cs:839-842), so the
-        /// last launch predicts the group. Cadence is measured, since no ini declares it.
+        /// Observation anchoring. The anchor (longest enroute) releases first. Its actual launches give the live
+        /// cadence and rewrite the shared impact that held orders release against. A grouped salvo lands when its
+        /// last round's solo flight ends (MissileGroup.cs:106-141, Missile.cs:839-842), so the last launch
+        /// predicts the group. Cadence is measured, since no ini declares it.
         ///
         ///   interval  = (lastLaunch - firstLaunch) / (k - 1)   once k >= 2, else the ini interval
         ///   lastRound = lastLaunch + interval * (n - k)         while k < n, else lastLaunch
@@ -305,10 +307,10 @@ namespace AutoTOT
                 int k = a.LaunchTimes.Count;
                 int n = Mathf.Max(1, a.AnchorShots);
 
-                // Sampling runs from the moment the anchor fires until the ripple is done, so envelope-track
-                // covers the whole climb and the gaps between rounds. envelope-residual: observed
-                // order-to-first-round against the lead the gate used (refreshed while held, frozen at
-                // release), scored once at the first launch. Positive = slower than predicted.
+                // Sampling runs from the anchor's release until the ripple is done, so envelope-track covers the
+                // whole climb and the gaps between rounds. envelope-residual: observed order-to-first-round vs the
+                // lead the gate used (refreshed while held, frozen at release), scored once at the first launch.
+                // Positive = slower than predicted.
                 if (VerboseLog && k >= 1 && !a.LoggedEnvelopeResidual && it.EnvelopeLead > 0f && a.FiredAtSim >= 0f)
                 {
                     a.LoggedEnvelopeResidual = true;
@@ -326,9 +328,9 @@ namespace AutoTOT
                 if (k >= 2) interval = (a.LaunchTimes[k - 1] - a.LaunchTimes[0]) / (k - 1);
                 if (interval <= 0f) interval = a.IniInterval > 0f ? a.IniInterval : LauncherFactsSource.FallbackShotInterval;
 
-                // After `interval`, since the liveness line prints the stall window derived from it. Past the
-                // first round this sampling only feeds the trace, so it runs only with verbose logging;
-                // before it, it maintains the no-launch stall verdict.
+                // After `interval`, since the liveness line prints the stall window derived from it. Before the
+                // first round, this sampling keeps the no-launch stall verdict. After it, it only feeds the trace,
+                // so it runs only with verbose logging.
                 if (a.FiredAtSim >= 0f && (k == 0 || VerboseLog))
                 {
                     // maintainVerdict is false once the ripple has started: the verdict describes the climb or
@@ -362,10 +364,9 @@ namespace AutoTOT
                 PublishImpact(a, pred);
 
                 bool complete = k >= n;
-                // Stall = launches stopped, or nothing launched for a long while. In both arms a launcher mid cycle
-                // outranks the timer (a turning ship's gap between pairs can exceed StallMinWindowSim), and both
-                // self-limit at NoLaunchMaxHoldSim. Only the no-launch arm also reads the ascent verdict; see
-                // AnchorStillCycling.
+                // Stall = launches stopped, or nothing launched for a long time. In both cases a launcher mid cycle
+                // beats the timer (a turning ship's gap between pairs can exceed StallMinWindowSim), and both stop at
+                // NoLaunchMaxHoldSim. Only the no-launch case also reads the ascent verdict; see AnchorStillCycling.
                 bool stalled = k > 0
                     ? (simNow - a.LaunchTimes[k - 1]) > Mathf.Max(StallCadenceMultiplier * interval, StallMinWindowSim)
                       && !AnchorStillCycling(a, it, simNow)
@@ -394,8 +395,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Finish an anchor's ripple: re-predict a stalled one on the rounds that flew, abandon one that
-        /// launched nothing, and log the impact. The caller has marked it RippleDone and removed it from _scheduled.
+        /// Finish an anchor's ripple: re-predict a stalled one on the rounds that flew, abandon one that launched
+        /// nothing, and log the impact. The caller has already set RippleDone and removed it from _scheduled.
         /// </summary>
         private static void FinalizeRipple(Scheduled a, Intent it, int k, int n, float interval,
                                            float pred, bool complete, bool stalled, float simNow)
@@ -449,11 +450,14 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// One exit for an anchor that will never finish its ripple (shooter or target destroyed, dispatch
-        /// refused, no-launch stall). Not yet released: <see cref="PromoteAnchor"/> hands the role over and
-        /// the impact stands. Released with nothing observed: <see cref="AbandonAnchor"/> re-anchors on the
-        /// longest-enroute survivor, retimed from now, since the old impact came from a shot that never
-        /// existed. Released with rounds away: the last prediction is locked. Idempotent.
+        /// The one exit for an anchor that will never finish its ripple (shooter or target destroyed, dispatch
+        /// refused, no-launch stall). Idempotent.
+        /// <list type="bullet">
+        /// <item>Not yet released: <see cref="PromoteAnchor"/> hands the role over; the impact stands.</item>
+        /// <item>Released, nothing seen: <see cref="AbandonAnchor"/> re-anchors on the longest-enroute survivor,
+        /// retimed from now, since the old impact came from a shot that never happened.</item>
+        /// <item>Released with rounds away: the last prediction is locked.</item>
+        /// </list>
         /// </summary>
         private static void RetireAnchor(Scheduled lost, float simNow, string reason)
         {
@@ -482,9 +486,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// A released anchor that launched nothing: hand the strike to the longest-enroute survivor with an
-        /// impact it can make, or, with no survivor, drop the unfired board rows. A fired row is left for the
-        /// prune, since a follower's rounds may still be in flight at its target.
+        /// A released anchor that launched nothing: hand the strike to the longest-enroute survivor, with an
+        /// impact it can make. With no survivor, drop the unfired board rows. Fired rows are left for the prune,
+        /// since a follower's rounds may still be flying at that target.
         /// </summary>
         private static void AbandonAnchor(Scheduled lost, float simNow, string reason)
         {
@@ -509,10 +513,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Hand the anchor's prediction to every held order and every strike target's board row, so rows of
-        /// other targets do not freeze. The anchor's own <see cref="Scheduled.ImpactAtSim"/> follows too: it is
-        /// what <see cref="PredictAnchorImpact"/> falls back on when no estimate is available, and left at the
-        /// commit value that fallback snapped every held order back to the commit-time impact.
+        /// Pass the anchor's prediction to every held order and every strike target's board row, so other
+        /// targets' rows do not freeze. The anchor's own <see cref="Scheduled.ImpactAtSim"/> is updated too:
+        /// <see cref="PredictAnchorImpact"/> falls back on it when no estimate exists, and a stale commit value
+        /// would snap every held order back to the commit-time impact.
         /// </summary>
         private static void PublishImpact(Scheduled a, float impactSim)
         {
@@ -524,9 +528,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Write the shared impact to every strike target's board row, or the anchor's target alone. A
-        /// destroyed target is skipped, since <see cref="EngagementBoard.UpdateImpact"/> would re-create its
-        /// pruned row every tick.
+        /// Write the shared impact to every strike target's board row (or just the anchor's target). Destroyed
+        /// targets are skipped, or <see cref="EngagementBoard.UpdateImpact"/> would re-create the pruned row
+        /// every tick.
         /// </summary>
         private static void PublishBoardImpact(Scheduled a, float impactSim)
         {
@@ -548,13 +552,13 @@ namespace AutoTOT
         /// Re-elect an anchor when the sitting one leaves: the longest-enroute survivor, as
         /// <see cref="Schedule"/> would have chosen. False when nothing can take over.
         ///
-        /// <paramref name="retime"/> false (held): the anchor died before releasing. The impact stands, since
-        /// it came from the largest enroute and every survivor can still make it. True (retimed): the anchor
-        /// released and launched nothing, so its impact came from a shot that never existed; it is recomputed
-        /// from the new anchor's enroute, from now.
+        /// <paramref name="retime"/> false (held): the anchor died before releasing. The impact stands: it came
+        /// from the largest enroute, so every survivor can still make it. True (retimed): the anchor released and
+        /// launched nothing, so its impact came from a shot that never happened. It is recomputed from the new
+        /// anchor's enroute, from now.
         ///
-        /// A follower that has already released is never a candidate: its round is away and it has left
-        /// <c>_scheduled</c>, so nothing could observe its ripple.
+        /// A follower that already released is never a candidate: its round is away and it has left
+        /// <c>_scheduled</c>, so nothing could watch its ripple.
         /// </summary>
         private static bool PromoteAnchor(Scheduled lost, float simNow, bool retime)
         {

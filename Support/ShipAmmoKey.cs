@@ -3,10 +3,10 @@ using SeaPower;
 namespace AutoTOT
 {
     /// <summary>
-    /// A (unit, ammunition) dictionary key: the unit's instance id and the ammunition file name. A struct,
-    /// because these keys are built on per-frame paths where a string key allocates on every lookup. Keyed on
-    /// the instance id so a destroyed unit cannot keep an entry alive; Unity reuses instance ids, so every
-    /// collection keyed on this is cleared on a mission reset.
+    /// A (unit, ammunition) dictionary key: the unit's instance id and the ammo file name. A struct, because these
+    /// keys are built on per-frame paths, where a string key allocates on every lookup. Keyed on instance id so a
+    /// destroyed unit cannot keep an entry alive. Unity reuses instance ids, so every collection keyed on this is
+    /// cleared on mission reset.
     /// </summary>
     internal readonly struct ShipAmmoKey : System.IEquatable<ShipAmmoKey>
     {

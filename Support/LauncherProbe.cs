@@ -7,18 +7,17 @@ using SeaPower;
 namespace AutoTOT
 {
     /// <summary>
-    /// Per-launcher-object reads. Elsewhere "this ship's launchers for this ammo" is one thing
-    /// (<see cref="LauncherFactsSource"/> lets <c>launchers[0]</c> speak for the group, and
-    /// <c>SubmarineFacts.EngageStates</c> joins their distinct states), which suits cadence and reload style
-    /// but not the launch cycle, where every quantity belongs to one launcher object:
+    /// Per-launcher-object reads. Elsewhere, "this ship's launchers for this ammo" is treated as one thing
+    /// (<see cref="LauncherFactsSource"/> lets <c>launchers[0]</c> stand for all; <c>SubmarineFacts.EngageStates</c>
+    /// joins their states). That works for cadence and reload style, but not for the launch cycle, where each
+    /// value belongs to one launcher object:
     ///
     ///   - one engage task at a time: <c>WeaponSystem._takenEngageTask</c> is a single field;
     ///   - the on-rail warm-up clock, <c>WeaponSystemLauncher._onRail</c>, is per object;
-    ///   - a busy launcher is filtered out of the candidate list rather than queued behind
-    ///     (WeaponSelector.isWeaponSystemUsable, ignoreExecuting = false), so a second order's wait depends on how many
-    ///     other launchers are free.
+    ///   - a busy launcher is filtered out of the candidates, not queued behind (WeaponSelector.isWeaponSystemUsable,
+    ///     ignoreExecuting = false), so a second order's wait depends on how many other launchers are free.
     ///
-    /// Mostly diagnostics; the declared warm-up, the cold-launcher test and the shared launch clock also feed timing.
+    /// Mostly diagnostics. The declared warm-up, the cold-start test and the shared launch clock also feed timing.
     /// </summary>
     internal static class LauncherProbe
     {
@@ -125,8 +124,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The game's candidate filter, deciding whether a second order can take another launcher or must
-        /// wait for this one. Called with every ignore flag false, as ObjectBase does.
+        /// The game's candidate filter: can a second order take another launcher, or must it wait for this one?
+        /// Called with every ignore flag false, as ObjectBase does.
         /// </summary>
         private static bool IsUsable(WeaponSystem ws, string ammoId, ObjectBase target)
         {
@@ -151,10 +150,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Declared on-rail warm-up for this ship and ammo, in seconds: an INI value on the ammunition
-        /// (AmmunitionParameters "OnRailWarmup") keyed by launcher position name, not on the launcher,
-        /// guarded with ContainsKey as the game guards it. -1 when the ammo has no entry for this position
-        /// (the game skips the gate), distinct from 0 (no warm-up declared).
+        /// Declared on-rail warm-up for this ship and ammo, in seconds. An INI value on the ammo
+        /// (AmmunitionParameters "OnRailWarmup"), keyed by launcher position name, guarded with ContainsKey as the
+        /// game does. -1 when the ammo has no entry for this position (the game skips the gate); 0 means no
+        /// warm-up declared.
         /// </summary>
         internal static float DeclaredOnRailWarmup(ObjectBase ship, string ammoId)
         {
@@ -175,9 +174,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Declared ship-level shared launch interval for this ammo's system name, or -1 when none. The timer
-        /// and interval live on ObjectBase keyed by system name, so it serialises launches across different
-        /// launcher objects sharing a name.
+        /// The ship's declared shared launch interval for this ammo's system name, or -1 if none. Timer and
+        /// interval live on ObjectBase, keyed by system name, so it spaces out launches across all launchers
+        /// sharing that name.
         /// </summary>
         internal static float DeclaredSharedInterval(ObjectBase ship, string ammoId)
         {
@@ -186,10 +185,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The ship-level launch clock this ammo fires on: its launcher's system name when the ship
-        /// declares a shared launch interval for that name, else null. Every launch of the name
-        /// resets one timer on the ship (WeaponSystemLauncher.cs:748, ObjectBaseLoader.cs:2423), so
-        /// two orders on one clock share one cadence even when they fire from different launchers.
+        /// The ship-level launch clock this ammo fires on: its launcher's system name, if the ship declares a
+        /// shared launch interval for it; else null. Every launch under that name resets one timer on the ship
+        /// (WeaponSystemLauncher.cs:748, ObjectBaseLoader.cs:2423), so two orders on one clock share one cadence
+        /// even from different launchers.
         /// </summary>
         internal static string SharedClockName(ObjectBase ship, string ammoId)
         {

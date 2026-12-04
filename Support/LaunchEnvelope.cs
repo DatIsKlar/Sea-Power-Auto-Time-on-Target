@@ -5,26 +5,29 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// How long a shooter needs before it can fire at all, as opposed to how long its round then flies: a
-    /// surface ship is ready where it stands, a submerged submarine must rise to launch depth
-    /// (<see cref="SubmarineFacts.EstimateLaunchDelay"/>, <see cref="SubmarineAscent"/>), and an aircraft
-    /// must descend into its launch band (<see cref="AircraftDelay"/>, <see cref="AircraftDescent"/>). The
-    /// coordinator needs one number for all three, because the delay belongs in the enroute estimate behind
-    /// anchor selection and follower release.
+    /// How long a shooter needs before it can fire at all (not how long the round then flies):
+    /// <list type="bullet">
+    /// <item>a surface ship is ready where it is;</item>
+    /// <item>a submerged submarine must rise to launch depth (<see cref="SubmarineFacts.EstimateLaunchDelay"/>,
+    /// <see cref="SubmarineAscent"/>);</item>
+    /// <item>an aircraft must descend into its launch band (<see cref="AircraftDelay"/>,
+    /// <see cref="AircraftDescent"/>).</item>
+    /// </list>
+    /// The coordinator needs one number for all three, because the delay is part of the enroute estimate
+    /// behind anchor choice and follower release.
     ///
-    /// The game runs both through the same engage-state machinery: <c>EngageState.LauncherTooHigh</c> from
-    /// <c>_ap._minDepthUnity</c> beside the submarine's <c>LauncherTooLow</c>, with
-    /// <c>AmmunitionParameters._launchAltitudesInUnity</c> as the band <c>WeaponSystemHardpoint</c> tests. An aircraft
-    /// that is too low is not modelled; see <see cref="AircraftDelay"/>.
+    /// The game uses the same engage-state machinery for both: <c>EngageState.LauncherTooHigh</c> from
+    /// <c>_ap._minDepthUnity</c> next to the submarine's <c>LauncherTooLow</c>, with
+    /// <c>AmmunitionParameters._launchAltitudesInUnity</c> as the band <c>WeaponSystemHardpoint</c> tests. A
+    /// too-low aircraft is not modelled; see <see cref="AircraftDelay"/>.
     /// </summary>
     internal static class LaunchEnvelope
     {
         /// <summary>
-        /// How far apart the game considers a shooter and its target when testing launch range, in Unity
-        /// units to compare straight against <c>_launchRangesInUnity</c>. It must match each weapon system:
-        /// <c>WeaponSystemHardpoint</c> (aircraft) projects onto the horizontal plane,
-        /// <c>WeaponSystemLauncher</c> (ships and submarines) uses the slant distance. They differ by about
-        /// 0.4% at a 30 nm minimum and 30,000 ft, which matters exactly where a range test is read.
+        /// Shooter-to-target distance as the game measures it for launch range, in Unity units (compare directly
+        /// with <c>_launchRangesInUnity</c>). Must match each weapon system: <c>WeaponSystemHardpoint</c>
+        /// (aircraft) uses horizontal distance, <c>WeaponSystemLauncher</c> (ships, submarines) slant distance.
+        /// They differ by about 0.4% at a 30 nm minimum and 30,000 ft, which matters right at the range limit.
         /// </summary>
         internal static float LaunchDistanceUnity(ObjectBase unit, ObjectBase target)
         {
@@ -45,14 +48,14 @@ namespace AutoTOT
         /// True when the target is inside the weapon's minimum launch range, so the game will neither fire
         /// this order nor give it up.
         ///
-        /// <para>Every platform refuses: the aircraft hardpoint sets <c>EngageState.TargetTooClose</c>
-        /// (WeaponSystemHardpoint.cs:1217), as does a submarine below launch depth
-        /// (WeaponSystemLauncher.cs:405) and a surface launcher against any target type
-        /// (WeaponSystemLauncher.cs:495-501). The abort path (WeaponSystemLauncher.cs:535-542) is gated on
-        /// <c>!IsPlayerObject</c>, so a player's order holds forever, and the
-        /// launcher reaches <c>AligningLauncher</c> before the range test, so the ship turns to unmask first.</para>
+        /// <para>Every platform refuses. The aircraft hardpoint sets <c>EngageState.TargetTooClose</c>
+        /// (WeaponSystemHardpoint.cs:1217); so does a submarine below launch depth (WeaponSystemLauncher.cs:405)
+        /// and a surface launcher against any target (WeaponSystemLauncher.cs:495-501). The abort path
+        /// (WeaponSystemLauncher.cs:535-542) only runs for <c>!IsPlayerObject</c>, so a player's order holds
+        /// forever. And the launcher reaches <c>AligningLauncher</c> before the range test, so the ship turns to
+        /// unmask first.</para>
         ///
-        /// <para>So it is refused rather than warned about: the order cannot produce a round, makes the ship
+        /// <para>So the order is refused, not just warned about. It cannot produce a round, makes the ship
         /// manoeuvre for nothing, and as anchor would time the whole strike against a launch that never comes.</para>
         /// </summary>
         internal static bool IsInsideMinimumRange(ObjectBase unit, AmmunitionParameters ap,
@@ -80,10 +83,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Seconds an aircraft needs to descend into its weapon's launch-altitude band; 0 when already inside
-        /// it, the usual case. Only above the band is modelled: a too-low aircraft must climb, which is
-        /// energy-limited through <c>GetMaxClimbPitch</c> with a private <c>_dragPower</c>, so it returns 0
-        /// and the coordinator's launch-state hold treats it like any shooter that has not started firing.
+        /// Seconds an aircraft needs to descend into its weapon's launch-altitude band; 0 when already inside (the
+        /// usual case). Only above the band is modelled. A too-low aircraft must climb, which is energy-limited via
+        /// <c>GetMaxClimbPitch</c> and a private <c>_dragPower</c>. So it returns 0, and the coordinator's
+        /// launch-state hold treats it like any shooter that has not started firing.
         /// </summary>
         private static float AircraftDelay(Aircraft air, string ammoId, StringBuilder trace)
         {
@@ -106,11 +109,11 @@ namespace AutoTOT
             if (mach <= 0f) return 0f;
 
             // What the aircraft flies to. The hardpoint clamps this to the launch band only outside
-            // EngageSurfaceContact (WeaponSystemHardpoint.cs:1147), so on an anti-ship strike it is the
-            // attack altitude, which the pitch taper is computed against. Assumed, not read from source: an
-            // aircraft ordered onto a surface contact ends at or below the band's lower edge, so the taper
-            // stays saturated through the gate. At commit the commanded altitude is still the cruise value,
-            // above the gate; only the taper near the gate is sensitive to this, so the band floor is a safe proxy.
+            // EngageSurfaceContact (WeaponSystemHardpoint.cs:1147), so on an anti-ship strike it is the attack
+            // altitude, which the pitch taper uses. Assumed, not read from source: an aircraft ordered onto a
+            // surface contact ends at or below the band's lower edge, so the taper stays saturated through the
+            // gate. At commit the commanded altitude is still cruise, above the gate. Only the taper near the gate
+            // depends on this, so the band floor is a safe stand-in.
             float cmdAlt = Mathf.Min(air.DesiredAltitude.Value, lo);
 
             AircraftDescent.State st = new AircraftDescent.State
@@ -121,9 +124,9 @@ namespace AutoTOT
                 Mach = mach,
                 PitchDeg = -GameMath.PitchDeg(air.transform),            // euler is nose-down positive; the model is climb positive
                 PitchRateDeg = p._maxTurnRates.x,
-                // The combat pair, even though air._inCombat reads false here: GetDesiredPitch selects on
-                // _inCombat, and the order being planned is what puts the aircraft in combat, so it descends
-                // at the combat limit. A field read at commit does not describe the descent.
+                // The combat pair, even though air._inCombat reads false here. GetDesiredPitch selects on
+                // _inCombat, and the order being planned is what puts the aircraft in combat, so it descends at
+                // the combat limit. The field's value at commit does not describe the descent.
                 DescentLimitDeg = Mathf.Abs(p._maxCombatDescentPitch),
                 ThresholdAltU = p._inCombatThresholdAltitude,
                 MinG = p._minG,
@@ -144,8 +147,8 @@ namespace AutoTOT
 
         /// <summary>
         /// Live vertical state of an aircraft shooter for the envelope-track trace: the ground truth the
-        /// prediction is scored against, as <see cref="SubmarineFacts.Snapshot"/> is for a boat. Mach is
-        /// carried beside TAS because the model holds Mach constant.
+        /// prediction is scored against (like <see cref="SubmarineFacts.Snapshot"/> for a boat). Mach is kept
+        /// next to TAS because the model holds Mach constant.
         /// </summary>
         internal struct AirSnapshot
         {
@@ -268,10 +271,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Seconds from the fire order until this shooter can put its first round away: 0 when ready now, the
-        /// common case and the only exact answer. Also 0 when it can never get there, so 0 is not "ready"
-        /// without the engage state; the no-launch hold in <see cref="Coordinator"/> ends an order that will
-        /// never fire.
+        /// Seconds from the fire order until this shooter can launch its first round. 0 when ready now (the
+        /// common case, and the only exact answer). Also 0 when it can never get there, so 0 alone does not mean
+        /// "ready". The no-launch hold in <see cref="Coordinator"/> ends an order that will never fire.
         /// </summary>
         internal static float TimeToReady(ObjectBase unit, string ammoId)
             => TimeToReady(unit, ammoId, null);

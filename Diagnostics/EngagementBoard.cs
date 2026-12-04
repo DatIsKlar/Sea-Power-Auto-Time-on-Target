@@ -93,8 +93,8 @@ namespace AutoTOT
             => _byTarget.TryGetValue(target, out Engagement e) && e.FiredAtSim >= 0f;
 
         /// <summary>
-        /// True if AutoTOT is coordinating this target (a row exists), so a missile at it is one AutoTOT
-        /// fired rather than a defensive SAM. Scopes per-missile diagnostics to AutoTOT's shots.
+        /// True if AutoTOT is coordinating this target (a row exists), so a missile at it is AutoTOT's, not a
+        /// defensive SAM. Limits per-missile diagnostics to AutoTOT's shots.
         /// </summary>
         internal static bool IsCoordinated(ObjectBase target)
             => target != null && _byTarget.ContainsKey(target);
@@ -183,10 +183,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Drop every row whose target is gone, and fired rows idle past their grace window. Never-fired rows
-        /// of live targets belong to held orders and go through <see cref="Drop"/> or <see cref="Clear"/>.
-        /// Called from the coordinator tick rather than the draw, so a hidden panel still prunes; activity is
-        /// recomputed rather than read from the display scratch for the same reason.
+        /// Drop every row whose target is gone, and fired rows idle past their grace window. Never-fired rows of
+        /// live targets belong to held orders and go through <see cref="Drop"/> or <see cref="Clear"/>. Called
+        /// from the coordinator tick, not the draw, so a hidden panel still prunes. For the same reason activity
+        /// is recomputed, not read from the display scratch.
         /// </summary>
         internal static void Prune(float now)
         {

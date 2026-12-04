@@ -52,9 +52,9 @@ namespace AutoTOT
             }
             catch (Exception e)
             {
-                // Never re-throw: this can run inside GameMain.Update's per-object loop, which has no
-                // try/catch, so a throw would stop every later object updating. What happens to the order
-                // depends on how far TryIntercept got.
+                // Never re-throw. This can run inside GameMain.Update's per-object loop, which has no try/catch,
+                // so a throw would stop every later object from updating. What happens to the order depends on
+                // how far TryIntercept got.
                 bool held = Coordinator.InterceptQueued;
                 LogFault(e, __instance, targetObject, ammoId, shotsToFire, isFormationAttack, autoAttack, held);
                 if (!held)

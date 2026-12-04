@@ -6,11 +6,10 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Coordinator (partial): the deferred commit. The firing frame does only the main-thread work
-    /// (revalidation, the guidance clamp, PrepareIntent, one queue request per order). The flight
-    /// estimates, several milliseconds each, are collected over the following frames; then the anchor is
-    /// elected and the strike scheduled. Nothing launches at commit and the shared impact is computed when
-    /// the commit completes, so the wait costs nothing.
+    /// Coordinator (partial): the deferred commit. The firing frame does only main-thread work: revalidation,
+    /// the guidance clamp, PrepareIntent, one queue request per order. The flight estimates (several ms each)
+    /// arrive over the next frames; then the anchor is chosen and the strike scheduled. Nothing launches at
+    /// commit, and the shared impact is set when the commit completes, so the wait costs nothing.
     /// </summary>
     internal static partial class Coordinator
     {
@@ -135,9 +134,8 @@ namespace AutoTOT
                 }
                 catch (System.Exception e)
                 {
-                    // Dropped rather than retried: a commit that throws on every tick would otherwise hold its
-                    // rounds against the channel budget for the rest of the mission and never release. The index
-                    // stays, since the next commit now sits at i.
+                    // Dropped, not retried. A commit that throws every tick would hold its rounds against the channel
+                    // budget all mission and never release. The index stays: the next commit now sits at i.
                     int at = _pending.IndexOf(pc);
                     if (at >= 0) _pending.RemoveAt(at);
                     ReportFailedCommit("pending commit", pc.Items, e);
@@ -154,9 +152,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Resolve what one pending commit can without duplicating worker work: the cache, then waiting on a
-        /// worker, then a budgeted solve here (<see cref="PendingSolveBudgetMs"/>). True when every order has
-        /// an answer.
+        /// Resolve what one pending commit can without repeating worker work: the cache, then waiting on a
+        /// worker, then a budgeted solve here (<see cref="PendingSolveBudgetMs"/>). True when every order has an
+        /// answer.
         /// </summary>
         private static bool PumpPending(PendingCommit pc)
         {

@@ -14,17 +14,16 @@ namespace AutoTOT
         private static float _lastReleaseSimNow = -1f;
 
         /// <summary>
-        /// Flight time for one scheduled item, refreshed or reused. Mutates the item's cached
-        /// estimate and the per-frame fresh-sim budget, which is why it is not a pure function.
+        /// Flight time for one scheduled item, refreshed or reused. Changes the item's cached estimate and the
+        /// per-frame sim budget, so it is not a pure function.
         /// </summary>
         private static float ResolveFlightEstimate(Scheduled s, Intent it, float simNow,
                                                    float timeLeft, float releaseGate)
         {
-            // Two invariants:
-            // 1. Release uses the estimator the commit scheduled against (FlightTime.Estimate, shared cache). A
-            //    cheaper substitute biases one path against the other and the batch fires unstaggered.
-            // 2. Staleness is measured in sim time; real time would expire the cache on every slow frame.
-            // Far items reuse their estimate every FlightRefreshSim, near-release items every FlightRefreshNearSim.
+            // 1. Release must use the same estimator as the commit (FlightTime.Estimate, shared cache). A cheaper
+            //    substitute biases one path against the other, and the batch fires unstaggered.
+            // 2. Staleness is in sim time; real time would expire the cache on every slow frame.
+            // Far items refresh every FlightRefreshSim, near-release items every FlightRefreshNearSim.
             bool nearRelease = s.LastFlightEst >= 0f &&
                                timeLeft <= s.LastFlightEst + releaseGate + FlightGateMargin;
             float refreshCadence = nearRelease ? FlightRefreshNearSim : FlightRefreshSim;
@@ -50,9 +49,9 @@ namespace AutoTOT
                 else if (s.LastFlightEst >= 0f &&
                          FlightTime.RequestRefresh(it.Unit, it.AmmoId, it.Target))
                 {
-                    // Refreshing a value we hold: queue it and keep the old number. LastFlightEstSim is not
-                    // advanced, so the item stays due and adopts the fresh value when it lands;
-                    // RequestRefresh dedupes by key.
+                    // Refreshing a value we already have: queue it and keep the old number. LastFlightEstSim is not
+                    // advanced, so the item stays due and picks up the fresh value when it lands. RequestRefresh
+                    // dedupes by key.
                     flightNow = s.LastFlightEst;
                     CoordinatorProfiler.Count(CoordinatorProfiler.Counter.FlightQueued);
                 }
@@ -88,10 +87,10 @@ namespace AutoTOT
         {
             if (_scheduled.Count == 0) { _lastReleaseSimNow = simNow; return; }
 
-            // Half-a-step lookahead: the missile launches a fraction of a sim step after this decision.
-            // Measured in sim time, so a paused game adds none. Capped at a couple of frames' worth: after a gap
-            // with no tick (a menu that drops the view model while the sim runs on), the whole gap would become
-            // lookahead and release every due follower early by half of it.
+            // Half-step look-ahead: the missile launches a fraction of a sim step after this decision. In sim
+            // time, so pause adds none. Capped at a couple of frames: after a gap with no tick (a menu that drops
+            // the view model while the sim runs on), the whole gap would become look-ahead and release every due
+            // follower early by half of it.
             float simStep = (_lastReleaseSimNow >= 0f) ? Mathf.Max(0f, simNow - _lastReleaseSimNow) : 0f;
             float frameSim = Time.unscaledDeltaTime * Mathf.Max(GameTime.TimeCompression, 1f);
             if (frameSim > 0f) simStep = Mathf.Min(simStep, LookaheadMaxFrames * frameSim);
@@ -136,10 +135,10 @@ namespace AutoTOT
                     float groupDelay = s.GroupDelayCached;
                     CoordinatorProfiler.Count(CoordinatorProfiler.Counter.GroupDelayCalls);
 
-                    // A follower never fires before its anchor has put a round up: the anchor is the longest
-                    // enroute, so going first can only be early. Bounded by RippleDone (completion or
-                    // NoLaunchMaxHoldSim). A pooled follower on the anchor's own launch clock holds even before
-                    // the anchor fires, so the anchor's round is the clock's first; see PoolSharedLaunchClock.
+                    // A follower never fires before its anchor has a round up. The anchor is the longest enroute,
+                    // so going first can only be early. Bounded by RippleDone (completion or NoLaunchMaxHoldSim). A
+                    // pooled follower on the anchor's launch clock waits even before the anchor fires, so the
+                    // anchor's round is the clock's first; see PoolSharedLaunchClock.
                     bool onAnchorClock = it.Pooled && s.Anchor?.Item != null && s.Anchor.Item.Pooled &&
                                          it.PoolClock == s.Anchor.Item.PoolClock && it.Unit == s.Anchor.Item.Unit;
                     // An order that fires when ready (MarkUnholdableOrders) gains nothing by waiting for the anchor.
@@ -182,10 +181,9 @@ namespace AutoTOT
                             s.Fired = true;
                             _scheduled.RemoveAt(i);
                         }
-                        // Guardrail for invariant 1 in ResolveFlightEstimate: a large overshoot means the batch
-                        // collapsed onto one tick. Against the whole enroute time the gate used, leads included, so
-                        // an order with a long startup lead (a submarine's ascent) is not under-reported. Logged
-                        // once per item, ungated.
+                        // Guard for rule 1 in ResolveFlightEstimate: a large overshoot means the batch collapsed onto
+                        // one tick. Measured against the whole enroute time the gate used, leads included, so an order
+                        // with a long startup lead (a submarine's ascent) is not under-reported. Once per item, always.
                         float enroute = EnrouteSeconds(it, flightNow, groupDelay);
                         float overshoot = enroute - timeLeft;
                         if (overshoot > SlackWarnSeconds && !it.FireImmediately)
@@ -217,7 +215,7 @@ namespace AutoTOT
                         if (!Fire(it, s.IsAnchor ? s : null, s.ImpactAtSim))
                         {
                             // The game refused it. An anchor retires through the one exit so its followers are
-                            // handed over; a follower is simply gone, as the warning says.
+                            // handed over; a follower is just gone, as the warning says.
                             if (s.IsAnchor)
                             {
                                 int at = _scheduled.IndexOf(s);
@@ -245,9 +243,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Re-read a held order's launch-envelope transit from the platform's current state: the commit-time
-        /// value can be minutes old, and a boat that has already risen would release early. Safe for the
-        /// gate, because the shared impact is fixed and the gate only asks how long the platform needs from now.
+        /// Re-read a held order's launch-envelope transit from the platform's current state. The commit-time value
+        /// can be minutes old, and a boat that has already risen would release early. Safe for the gate: the shared
+        /// impact is fixed, and the gate only asks how long the platform needs from now.
         /// </summary>
         private static void RefreshEnvelopeLead(Scheduled s, Intent it, float simNow)
         {
@@ -309,8 +307,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Fire the planner's staged strike. With a strike armed, the picks join the orders already collected
-        /// and commit as one strike with one anchor; otherwise this is a coordinated fire of the picks.
+        /// Fire the planner's staged strike. With a strike armed, the picks join the collected orders and commit
+        /// as one strike with one anchor. Otherwise the picks fire coordinated on their own.
         /// </summary>
         internal static void FireStrike(List<Shot> staged)
         {
@@ -365,7 +363,7 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Hand one order to the game. False when the game did not take it, which the caller must act on. Not
+        /// Hand one order to the game. False when the game did not take it; the caller must act on that. Not
         /// retried: the game may have accepted the task before throwing, and a retry would fire it twice.
         /// </summary>
         private static bool Fire(Intent it, Scheduled sched, float impactAtRelease)

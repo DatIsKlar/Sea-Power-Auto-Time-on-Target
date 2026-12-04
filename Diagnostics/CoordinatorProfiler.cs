@@ -77,9 +77,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Record a cache hit served without running the estimator, so not wrapped in Begin/End. Separate
-        /// from <see cref="CountEstimate"/>, which attributes the call just timed and would charge the
-        /// previous call's time.
+        /// Record a cache hit that ran no estimator (so no Begin/End). Separate from
+        /// <see cref="CountEstimate"/>, which would charge it the previous call's time.
         /// </summary>
         internal static void CountCachedHit()
         {

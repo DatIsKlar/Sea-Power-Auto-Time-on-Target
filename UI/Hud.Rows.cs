@@ -6,16 +6,14 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Hud (partial): row data, meaning the ships that can shoot, the missile rows each offers with stock,
-    /// range and guidance channels applied, the per-frame caches behind them, the shared-group check and the
-    /// selection prune.
+    /// Hud (partial): row data. The ships that can shoot, each one's missile rows (with stock, range and guidance
+    /// channels applied), the per-frame caches behind them, the shared-group check, and the selection prune.
     /// </summary>
     internal sealed partial class Hud
     {
-        // The slower questions a drawn row asks the game, answered once per frame: OnGUI makes several passes
-        // a frame, the launch-envelope question steps a whole ascent or descent, and one answer keeps the
-        // Layout and Repaint passes agreeing on which warnings exist. Keyed and pruned like _checked; entries
-        // are reused across frames.
+        // The slower questions a drawn row asks the game, answered once per frame. OnGUI makes several passes
+        // per frame, the launch-envelope question steps a whole ascent or descent, and one answer keeps Layout
+        // and Repaint agreeing on which warnings exist. Keyed and pruned like _checked; entries are reused.
         private sealed class RowFacts
         {
             internal int Frame = -1;
@@ -70,16 +68,15 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Finds rows whose shooters will share one missile group and have staged more rounds than it can
-        /// hold. Rebuilt once per drawn frame, before the row loop.
+        /// Finds rows whose shooters will share one missile group and have staged more rounds than it holds.
+        /// Rebuilt once per drawn frame, before the row loop.
         ///
-        /// Grouped ammo (GroupSize > 1) forms a group with its first round, which holds one fire-control
-        /// channel; later rounds that join skip the channel check, so one ship can empty its magazine through
-        /// a single channel. A second shooter inside the ammo's GroupJoinRange joins the first ship's group
-        /// instead of forming its own: the group fills at GroupSize, nothing more can join, and both
-        /// launchers sit in ReadyUpWhileWaiting with loaded tubes. The game measures group leader to firing
-        /// mount; ship separation is the proxy here, because the leader starts at its shooter and nothing has
-        /// launched at decision time.
+        /// Grouped ammo (GroupSize > 1) forms a group with its first round, which holds one fire-control channel.
+        /// Later rounds join and skip the channel check, so one ship can empty its magazine through one channel.
+        /// A second shooter inside GroupJoinRange joins the first ship's group instead of forming its own. The
+        /// group fills at GroupSize, nothing more can join, and both launchers wait in ReadyUpWhileWaiting with
+        /// loaded tubes. The game measures leader to firing mount; ship separation stands in here, since the
+        /// leader starts at its shooter and nothing has launched yet.
         /// </summary>
         private void RecomputeGroupSharing(List<ObjectBase> shooters)
         {
@@ -194,9 +191,8 @@ namespace AutoTOT
         private readonly HashSet<int> _rowErrorLogged = new HashSet<int>();
 
         /// <summary>
-        /// Rounds of this ammo this ship already has staged at other targets. The current target's entries
-        /// are excluded: staging the selection replaces them (AddSelectionToStrike), so counting them would
-        /// charge the same rounds twice.
+        /// Rounds of this ammo the ship has staged at other targets. The current target's entries are excluded:
+        /// staging the selection replaces them (AddSelectionToStrike), so counting them would count twice.
         /// </summary>
         private int StagedElsewhere(ObjectBase ship, string ammoId)
         {
@@ -206,9 +202,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Rounds of this ammunition the ship owes elsewhere: staged in the panel at another target, plus
-        /// everything the coordinator holds or has dispatched without seeing away. The magazine counterpart
-        /// of <see cref="StagedElsewhere"/>.
+        /// Rounds of this ammo the ship owes elsewhere: staged in the panel at another target, plus everything the
+        /// coordinator holds or has dispatched but not yet seen leave. The magazine twin of
+        /// <see cref="StagedElsewhere"/>.
         /// </summary>
         private int AmmoCommittedElsewhere(ObjectBase ship, string ammoId)
         {
@@ -216,8 +212,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// True if anything staged in the panel has filled its shooter's guidance channels. The coordinator's
-        /// flag cannot see planner picks until the strike fires, and the title bar shows this with the panel collapsed.
+        /// True if anything staged in the panel fills its shooter's guidance channels. The coordinator's flag
+        /// cannot see planner picks until the strike fires; the title bar shows this even when collapsed.
         /// </summary>
         private bool AnyStagedChannelCap()
         {
@@ -290,16 +286,15 @@ namespace AutoTOT
                 // ship-wide inventory, or the picker could ask for rounds behind an unusable launcher and the
                 // strike would fire short.
                 int stock = Mathf.Min(kv.Value, LauncherFactsSource.AvailableRounds(ship, kv.Key));
-                // Minus rounds already spoken for: staged at another target, held by the coordinator, or
-                // dispatched and not yet away. Ordinary ammunition has no channel cap, so without this a ship
-                // could be staged past its magazine.
+                // Minus rounds already claimed: staged at another target, held by the coordinator, or dispatched
+                // but not yet away. Ordinary ammo has no channel cap, so without this a ship could be staged past
+                // its magazine.
                 stock = Mathf.Max(0, stock - AmmoCommittedElsewhere(ship, kv.Key));
                 if (stock <= 0) continue;   // nothing physically firable: the row has no purpose
-                // Second cap: a radio-command weapon that cannot group holds one fire-control channel per
-                // round in flight, and surplus rounds launch, fail to win a channel and self-destruct (see
-                // LauncherFactsSource.GuidanceChannelCap). The budget is per ship, so rounds staged at other
-                // targets come off it. Coordinator.ClampToGuidanceChannels is the backstop and also covers
-                // orders from the game's own interface.
+                // Second cap. A radio-command weapon that cannot group holds one channel per round in flight;
+                // surplus rounds launch, get no channel, and self-destruct (see LauncherFactsSource.GuidanceChannelCap).
+                // The budget is per ship, so rounds staged at other targets count. Coordinator.ClampToGuidanceChannels
+                // is the backstop, and also covers orders from the game's own interface.
                 int cap = LauncherFactsSource.GuidanceChannelCap(ship, kv.Key);
                 int elsewhere = cap == int.MaxValue ? 0 : StagedElsewhere(ship, kv.Key);
                 int left = cap == int.MaxValue ? int.MaxValue : Mathf.Max(0, cap - elsewhere);
@@ -318,10 +313,9 @@ namespace AutoTOT
             }
         }
 
-        // Drop _checked and _salvo entries for ships that no longer exist, so they do not grow over a long
-        // session. Liveness is tested against the game's unit list (ObjectsManager._listOfAllUnits drops an
-        // object on destruction), not the current shooters, which would wipe the saved selections of every
-        // ship out of view.
+        // Drop _checked and _salvo entries for ships that no longer exist, so they do not grow all session.
+        // Liveness is checked against the game's unit list (ObjectsManager._listOfAllUnits drops destroyed
+        // objects), not the current shooters, which would wipe saved picks for every ship out of view.
         private static readonly HashSet<int> _liveIdScratch = new HashSet<int>();
 
         private readonly List<string> _deadKeyScratch = new List<string>();
@@ -372,8 +366,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// True if a direct fire at the current target would fire anything: a checked, in-range row with
-        /// rounds left that is not already staged at this target (ticks outlive + TARGET).
+        /// True if direct fire at the current target would fire anything: a ticked, in-range row with rounds left,
+        /// not already staged at this target (ticks outlive + TARGET).
         /// </summary>
         private bool AnyFireable(List<ObjectBase> shooters)
         {

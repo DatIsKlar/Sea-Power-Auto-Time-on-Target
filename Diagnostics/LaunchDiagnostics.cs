@@ -6,9 +6,9 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Observational diagnostics for coordinated launches: the flight tracker records each missile's outcome,
-    /// and launch expectations tally requested against actual launches. The tracker feeds observation
-    /// anchoring. See docs/ARCHITECTURE.md, "Launch diagnostics design".
+    /// Watches coordinated launches. The flight tracker records each missile's outcome; launch expectations
+    /// count requested against actual launches. The tracker feeds observation anchoring. See
+    /// docs/ARCHITECTURE.md, "Launch observation and shortfall detection".
     /// </summary>
     internal static partial class LaunchDiagnostics
     {
@@ -64,10 +64,9 @@ namespace AutoTOT
             // one at apex are different facts.
             public readonly List<string> StepChanges = new List<string>();
             public float LastStepSeen;
-            // The delay terms the order was released on, so delay residuals can be scored across the corpus.
-            // -1 = no matching expectation, normal for an uncoordinated round. The target's hull: the ini
-            // length and the collider's world box, which with the heading gives beam and height. Read once at
-            // first sighting.
+            // The delay terms the order was released on, to score delay residuals across the corpus. -1 = no
+            // matching expectation (normal for an uncoordinated round). Target hull: ini length plus the
+            // collider's world box, which with the heading gives beam and height. Read once, at first sighting.
             public float TargetLengthM = -1f;
             public Vector3 TargetBoundsM;
             public float RegisteredSim = -1f;
@@ -76,10 +75,9 @@ namespace AutoTOT
             public float ReleaseLead = -1f;
             public float ImpactAtSim = -1f;
             public bool WasAnchor;
-            // Grouped flight is not in the integrator (MissileGroup.cs:135 slows the leader while the
-            // formation forms), so grouped rounds are recorded to be scored as their own cohort. Every stage
-            // boundary the game crossed, as "Stage@t+12.3s", capped: it localises a disagreeing flight time
-            // to a phase.
+            // The integrator does not model grouped flight (MissileGroup.cs:135 slows the leader while the
+            // formation forms), so grouped rounds are recorded to be scored separately. Stage boundaries crossed,
+            // as "Stage@t+12.3s" (capped), show which phase a flight-time error is in.
             public readonly List<string> StageChanges = new List<string>();
             // Altitude and speed against time, sampled coarsely, to tell an early level-off from a late climb.
             public readonly List<string> Track = new List<string>();
@@ -175,8 +173,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Keep group state once the game assigns it: groups form after launch, so a first-sighting read
-        /// alone misses rounds that join later.
+        /// Keep group state once the game assigns it. Groups form after launch, so reading only at first sighting
+        /// misses rounds that join later.
         /// </summary>
         private static void CaptureGroupMembership(WeaponBase weapon, FlightSample sample)
         {
@@ -213,8 +211,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Launchers being traced, keyed by reference identity. The state machine belongs to the launcher, so
-        /// orders sharing one read one trace. Cleared when the last order closes.
+        /// Launchers being traced, keyed by reference. The state machine belongs to the launcher, so orders
+        /// sharing one launcher share one trace. Cleared when the last order closes.
         /// </summary>
         private static readonly Dictionary<int, LauncherTrace> _launcherTraces =
             new Dictionary<int, LauncherTrace>();
@@ -239,8 +237,8 @@ namespace AutoTOT
         private static readonly HashSet<string> _noArrivalWarned = new HashSet<string>();
 
         /// <summary>
-        /// Each tick: open a tracker the first time a friendly missile is seen, refresh it, report the
-        /// outcome of each missile that vanished, and close out launch expectations whose window has passed.
+        /// Each tick: open a tracker for each newly seen friendly missile, refresh it, report each vanished
+        /// missile's outcome, and close launch expectations whose window has passed.
         /// </summary>
         internal static void Tick(float simNow)
         {
@@ -272,8 +270,7 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Walk every live player missile with a live target: refresh its tracking sample, or open
-        /// one if this is the first time the round has been seen.
+        /// For every live player missile with a live target: refresh its sample, or open one on first sighting.
         /// </summary>
         private static void ScanTrackedMissiles(float simNow)
         {
@@ -347,10 +344,9 @@ namespace AutoTOT
                         // Only missiles AutoTOT fired (their target has a board row) get per-missile
                         // diagnostics; escorts' defensive SAMs do not.
                         bool coordinated = EngagementBoard.IsCoordinated(tgt);
-                        // The state this round left the rail in: its own position, the launcher cell it
-                        // spawned in rather than the ship's centre, and its own heading, the rail it used. A
-                        // pair of fixed launchers can hand a round the other canister after the solve, so
-                        // this differs from the solve's input in heading alone.
+                        // The round's state leaving the rail: its own position (its launcher cell, not the ship's
+                        // centre) and its own heading (the rail it used). Two fixed launchers can fire from the
+                        // other canister after the solve, so this can differ from the solve's input in heading.
                         Vector3 roundHeading;
                         if (w.transform == null || !GameMath.TryFlatDirection(w.transform.forward, out roundHeading))
                             roundHeading = Vector3.zero;
@@ -359,10 +355,9 @@ namespace AutoTOT
                                                                              : w._launchPlatform.transform.position,
                                                          w._launchPlatform._velocityInKnots, roundHeading)
                             : default;
-                        // The model's flight time for this shot at launch, for the impact line's gap.
-                        // Uncached, since it is a constant of the launch. Falls back to the live estimate
-                        // where the integrator declines (always on public). Trace only: a sim per new missile
-                        // would be wasted in normal play.
+                        // The model's flight time at launch, for the impact line's gap. Uncached, since it is fixed
+                        // per launch. Falls back to the live estimate where the integrator declines (always on
+                        // public). Trace only; a sim per new missile is wasted in normal play.
                         float est = -1f;
                         float legacyEst = -1f;
                         if (trace && coordinated && w._launchPlatform != null && w._ap != null)
@@ -421,8 +416,8 @@ namespace AutoTOT
                             // 48 formatted fields and a hash, read only by the corpus writer.
                             AmmoFingerprint = dumpKey != null && w._ap != null
                                 ? SolveInputDump.AmmunitionFingerprint(w._ap) : string.Empty,
-                            // Read only by the corpus writer, so skipped without a dump key: a reflection
-                            // read and a collider search per missile, and a renamed game field must not reach
+                            // Only the corpus writer reads this, so skip it without a dump key. It costs a reflection
+                            // read and a collider search per missile, and a renamed game field must not affect
                             // normal play.
                             MotorPerformance = dumpKey != null ? MotorPerformanceOf(w) : 1f,
                             TargetLengthM = dumpKey != null ? TargetLengthOf(tgt) : -1f,
@@ -451,9 +446,8 @@ namespace AutoTOT
                             MaybeRecordFlightTrack(w, tgt, fresh, simNow);
                         fresh.MinCompression = GameTime.TimeCompression;
                         fresh.MaxCompression = GameTime.TimeCompression;
-                        // First sighting means the round just left the rail: credit it to the matching order,
-                        // whatever its coordination. Marked before the call, so a credit that throws is never
-                        // tried twice.
+                        // First sighting = the round just left the rail. Credit it to the matching order, coordinated
+                        // or not. Marked before the call, so a credit that throws is never retried.
                         creditAttempted = true;
                         CreditLaunch(w, tgt);
                         if (coordinated)
@@ -489,9 +483,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// A round's scan threw part way. The fault is reported once, and a round seen for the first time is
-        /// still tracked and credited exactly once, with only the fields the outcome line and in-flight
-        /// checks read and no corpus key, so a renamed game field cannot stop launch crediting.
+        /// A round's scan threw part way. Report the fault once. A newly seen round is still tracked and credited
+        /// exactly once, with only the fields the outcome line and in-flight checks need and no corpus key. So a
+        /// renamed game field cannot stop launch crediting.
         /// </summary>
         private static void RecoverFromScanFault(WeaponBase w, ObjectBase tgt, float simNow,
                                                  bool creditAttempted, System.Exception e)
@@ -540,7 +534,7 @@ namespace AutoTOT
         private static readonly HashSet<string> _faultsReported = new HashSet<string>();
 
         /// <summary>
-        /// Log a launch-tracking fault once per stage and message per mission, with its stack. Unconditional,
+        /// Log a launch-tracking fault once per stage and message per mission, with its stack. Always printed,
         /// like SHORTFALL: it is the line a user sends in after a game update breaks a read.
         /// </summary>
         internal static void ReportFault(string stage, System.Exception e)
@@ -552,9 +546,9 @@ namespace AutoTOT
                 $"A game update has probably changed a field the mod reads, please send this log.\n{e}");
         }
 
-        // ObjectBaseParameters._length is a field on public and on stable up to s366, and a property from
-        // s367. A direct read would fault the calling method at JIT on a build without the field, so both
-        // forms are resolved by reflection.
+        // ObjectBaseParameters._length is a field on public and on stable up to s366, a property from s367. A
+        // direct read would fault the calling method at JIT on a build without the field, so both forms are
+        // resolved by reflection.
         private static readonly System.Reflection.FieldInfo TargetLengthField =
             typeof(ObjectBaseParameters).GetField("_length",
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
@@ -578,9 +572,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The target's collider box in metres, which the game's arrival tests against
-        /// (Vessel.OnTriggerEnter). World-axis aligned, so read it with the target's heading. Zero when no
-        /// collider is visible.
+        /// The target's collider box in metres, which the game's arrival test uses (Vessel.OnTriggerEnter).
+        /// World-axis aligned, so read it with the target's heading. Zero when no collider is visible.
         /// </summary>
         private static Vector3 TargetBoundsOf(ObjectBase tgt)
         {
@@ -610,9 +603,9 @@ namespace AutoTOT
         private const int SpeedCommandChangeCap = 16;
 
         /// <summary>
-        /// Record a Vessel target's speed command when first read, the instant
-        /// <see cref="FlightTime.DumpInputFor"/> solved the capture, then each change beyond
-        /// <see cref="SpeedCommandChangeKn"/>. Each entry is "t:wanted:converge:speed", t from launch.
+        /// Record a Vessel target's speed command when first read (when <see cref="FlightTime.DumpInputFor"/>
+        /// solved the capture), then each change beyond <see cref="SpeedCommandChangeKn"/>. Entries are
+        /// "t:wanted:converge:speed", t from launch.
         /// </summary>
         private static void NoteSpeedCommand(ObjectBase tgt, FlightSample s, float simNow)
         {
@@ -639,8 +632,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The per-round thrust multiplier the game rolled at spawn (Missile.cs:62), or 1 when unreadable, so
-        /// a replay reproduces the flight instead of averaging over the roll.
+        /// The thrust multiplier the game rolled at spawn (Missile.cs:62), or 1 if unreadable. Lets a replay
+        /// reproduce the flight instead of averaging over the roll.
         /// </summary>
         private static float MotorPerformanceOf(WeaponBase w)
         {
@@ -654,10 +647,10 @@ namespace AutoTOT
 
         /// <summary>
         /// The flight time the game's hover tooltip shows for this shot: the same call as
-        /// <c>ObjectBase.GetMaxEngagementRanges</c> (decompiled-beta-new s367, ObjectBase.cs:8280), whose
-        /// <c>TimeOfFlight</c> the tooltip prints. By reflection because its return type is
-        /// <c>MissileSimulator.KinematicRangeResult</c> here and <c>Missile.KinematicRangeResult</c> on public.
-        /// -1 when unreadable. Corpus capture only: up to nine game simulations per call.
+        /// <c>ObjectBase.GetMaxEngagementRanges</c> (s367, ObjectBase.cs:8280), whose <c>TimeOfFlight</c> the
+        /// tooltip prints. By reflection, because the return type is <c>MissileSimulator.KinematicRangeResult</c>
+        /// here and <c>Missile.KinematicRangeResult</c> on public. -1 if unreadable. Corpus capture only: up to
+        /// nine game sims per call.
         /// </summary>
         private static float GameTooltipEstimate(ObjectBase shooter, string ammoId, ObjectBase target)
         {
@@ -712,17 +705,17 @@ namespace AutoTOT
         private static bool _attackLineFaultLogged;
 
         /// <summary>
-        /// A corpus field, formatted with the invariant culture. The lab parses these strings with '.' decimals
-        /// and ',' or ':' separators, so a comma-decimal locale (German, French) would make every track
-        /// unreadable. Log lines are for people and keep the current culture.
+        /// A corpus field in the invariant culture. The lab parses '.' decimals with ',' or ':' separators, so a
+        /// comma-decimal locale (German, French) would make every track unreadable. Log lines are for people and
+        /// keep the current culture.
         /// </summary>
         private static string Inv(System.FormattableString s) => System.FormattableString.Invariant(s);
 
         /// <summary>
-        /// The game call behind <see cref="GameAttackLineEstimate"/>, kept in its own method so a member missing on
-        /// the other game branch faults here, when this method is compiled, and reaches the caller's catch. Inline,
-        /// Mono would fault the caller at its own compilation, before its try could run (the reason GameClock and
-        /// LauncherFacts read branch-divergent members by reflection).
+        /// The game call behind <see cref="GameAttackLineEstimate"/>, in its own method. A member missing on the
+        /// other branch then faults here, when this method compiles, and the caller's catch handles it. Inline,
+        /// Mono would fault the caller at compile time, before its try could run. (That is also why GameClock and
+        /// LauncherFacts read branch-specific members by reflection.)
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static float AttackLineInterceptTime(AmmunitionParameters ap, ObjectBase shooter, ObjectBase target)
@@ -731,8 +724,8 @@ namespace AutoTOT
                 target.UnityVelocityVector, ap.GetDragFactor(shooter.IsAirUnit)).interceptTime;
 
         /// <summary>
-        /// Whether this round is flying in a missile group. Read at first sighting, before the formation has
-        /// assembled, so it reports the intent to group.
+        /// Whether this round flies in a missile group. Read at first sighting, before the formation assembles,
+        /// so it reports the intent to group.
         /// </summary>
         private static bool InGroupNow(WeaponBase w)
         {
@@ -761,26 +754,26 @@ namespace AutoTOT
 
 
         /// <summary>
-        /// Floor on the mean speed a reconstructed substitute geometry may imply, as a fraction of the
-        /// round's observed peak. Leaves room for a genuine dogleg while catching a broken reconstruction.
+        /// Minimum mean speed a reconstructed substitute geometry may imply, as a fraction of the round's peak.
+        /// Allows a real dogleg but catches a broken reconstruction.
         /// </summary>
         private const float SubGapMinMeanSpeedFraction = 0.4f;
 
         /// <summary>
-        /// Ceiling on the same quantity. A round cannot average more than its peak; the slack above 1.0
-        /// covers the peak being a per-tick sample and the launch position a snapshot.
+        /// Maximum of the same. A round cannot average more than its peak; the slack above 1.0 covers the peak
+        /// being a per-tick sample and the launch position a snapshot.
         /// </summary>
         private const float SubGapMaxMeanSpeedFraction = 1.1f;
 
         /// <summary>
-        /// The estimator gap for a round whose seeker switched, measured against the ship it actually hit, as
-        /// a separately named line (`gap-sub`) so it is never taken for a reference measurement. Against a
-        /// formation most rounds switch, so without it a formation strike reports no model error at all.
+        /// The estimator gap for a retargeted round, against the ship it actually hit. A separate line
+        /// (`gap-sub`), so it is never mistaken for a reference measurement. Against a formation most rounds
+        /// switch, so without it a formation strike would report no model error at all.
         ///
-        /// The substitute's position at launch was never recorded, so it is back-projected along its velocity
-        /// from the impact; the line prints how far it rewound and the tolerance that implies. A
-        /// reconstruction needing a mean speed outside <see cref="SubGapMinMeanSpeedFraction"/> to
-        /// <see cref="SubGapMaxMeanSpeedFraction"/> of the round's peak prints as IMPLAUSIBLE, with no gap.
+        /// The substitute's launch-time position was never recorded, so it is back-projected along its velocity
+        /// from the impact. The line prints how far it rewound and the resulting tolerance. A reconstruction
+        /// needing a mean speed outside <see cref="SubGapMinMeanSpeedFraction"/> to
+        /// <see cref="SubGapMaxMeanSpeedFraction"/> of the peak prints IMPLAUSIBLE, with no gap.
         /// </summary>
         private static void LogSubstituteGap(FlightSample s, float flightTime)
         {
@@ -808,9 +801,8 @@ namespace AutoTOT
                     && (meanSpeedKn > s.PeakSpeedKn * SubGapMaxMeanSpeedFraction
                         || meanSpeedKn < s.PeakSpeedKn * SubGapMinMeanSpeedFraction))
                 {
-                    // The same range to the assigned ship, from the same launch position: if both are
-                    // implausibly short the launch position is stale; if only the substitute's is, the target
-                    // position read here is.
+                    // The same range to the assigned ship, from the same launch position. Both implausibly short: the
+                    // launch position is stale. Only the substitute's: the target position read here is.
                     bool haveAssigned = s.Target != null && !s.Target.IsDestroyed;
                     float assignedKm = haveAssigned
                         ? (s.Target.transform.position - s.LaunchPosU).magnitude
@@ -860,12 +852,12 @@ namespace AutoTOT
         private static readonly RaycastHit[] _impactHits = new RaycastHit[16];
 
         /// <summary>
-        /// The collision time of a round that has just vanished, from its last sighting. The flight ends in
-        /// WeaponBase.CheckCollision, a raycast along each tick's step (mask -131073) credited to the hit
-        /// root's ObjectBase. Repeating that cast from the last-sighted position along the last-sighted nose,
-        /// no further than the round could fly by <paramref name="latestAge"/>, finds the hit; the distance
-        /// over the last speed is the time. The round's transform is useless: it returns to PoolManager on
-        /// the collision tick. -1 when the cast meets no collider of the target.
+        /// The collision time of a round that just vanished, from its last sighting. The flight ends in
+        /// WeaponBase.CheckCollision: a raycast along each tick's step (mask -131073), credited to the hit root's
+        /// ObjectBase. Repeating that cast from the last position along the last nose direction, no further than
+        /// the round could fly by <paramref name="latestAge"/>, finds the hit. Distance over last speed gives the
+        /// time. The round's transform is useless: it goes back to PoolManager on the collision tick. -1 when the
+        /// cast meets none of the target's colliders.
         /// </summary>
         private static float ImpactFromLastSighting(FlightSample s, float lastSeenAge, float latestAge)
         {
@@ -914,11 +906,10 @@ namespace AutoTOT
                     float flightMeasured = flightEndImpact >= 0f ? flightEndImpact : flightTime;
                     string measuredTo = flightEndImpact >= 0f ? " to the hit" : "";
 
-                    // Outside the VerboseLog/TraceFlightModel gate: a round that ends without arriving is
-                    // caught by neither SHORTFALL nor the impact line, so without this a wasted round goes
-                    // unreported. A dead target is excluded, since every round aimed at a sunk ship retires
-                    // far out through no fault of its own; Unity's == is wanted, because a destroyed object
-                    // equals null.
+                    // Outside the VerboseLog/TraceFlightModel gate. A round that ends without arriving is caught by
+                    // neither SHORTFALL nor the impact line, so otherwise a wasted round goes unreported. A dead
+                    // target is excluded: every round aimed at a sunk ship retires far out through no fault of its
+                    // own. Unity's == is wanted here, since a destroyed object equals null.
                     bool targetGone = s.Target == null || s.Target.IsDestroyed;
                     if (s.Coordinated && s.LastDistM > HitRangeM && !targetGone
                         && _noArrivalWarned.Add(s.AmmoName))
@@ -935,16 +926,14 @@ namespace AutoTOT
                         bool hit = s.LastDistM <= HitRangeM;
                         // ARRIVED, not HIT: see HitRangeM.
                         string outcome = hit ? "ARRIVED" : "ended";
-                        // Did the seeker end on a different ship? Then LastDistM is to the substitute.
-                        // ReferenceEquals, because Unity's == makes a destroyed substitute equal null and
-                        // would hide the switch.
+                        // Did the seeker end on another ship? Then LastDistM is to that ship. ReferenceEquals,
+                        // because Unity's == makes a destroyed substitute equal null and would hide the switch.
                         bool retargeted = !ReferenceEquals(s.CurrentTarget, s.Target)
                                        && !ReferenceEquals(s.CurrentTarget, null)
                                        && !ReferenceEquals(s.Target, null);
                         string switched = retargeted ? $" [RETARGETED -> {s.CurrentTargetName}]" : "";
-                        // Residual = observed impact - predicted impact, from the sample so it prints after
-                        // the target is gone. Arrivals only: a round retired because its target sank under
-                        // another round never got there.
+                        // Residual = observed - predicted impact, from the sample, so it prints after the target is
+                        // gone. Arrivals only: a round whose target sank under another round never got there.
                         string residual = "";
                         if (hit)
                         {
@@ -984,9 +973,9 @@ namespace AutoTOT
                                 s.LaunchCellBlock, flightEndGone, flightEndImpact,
                                 s.GameTooltipEstAtLaunch, s.GameAttackLineEstAtLaunch);
 
-                        // gap = actual flight - the estimate at launch (positive: the sim under-predicts),
-                        // with peak altitude and terminal speed to say where. Arrivals only; a retargeted
-                        // round's gap measures formation geometry, so it is reported separately.
+                        // gap = actual flight - estimate at launch (positive: the sim under-predicts), with peak
+                        // altitude and terminal speed to show where. Arrivals only. A retargeted round's gap measures
+                        // formation geometry, so it is reported separately.
                         if (retargeted && s.KinEstAtLaunch > 0f && hit && Coordinator.TraceFlightModel)
                         {
                             Bootstrap.Log.LogInfo(

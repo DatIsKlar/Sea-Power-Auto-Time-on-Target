@@ -28,9 +28,9 @@ namespace AutoTOT
             public float RegisteredSim;       // when the order was issued; the reference before any launch
             public float EnvelopeLead;        // predicted transit into the launch envelope; 0 = none
             public float StartupLead;         // predicted order-to-first-round offset, including EnvelopeLead
-            // Copied rather than read through Linked, which is held only for an anchor: the release lead
-            // matters most for a follower. ImpactAtRegister is the impact the order was released against,
-            // handed down from the release loop, since Fire is passed null for a follower.
+            // Copied, not read through Linked (which only anchors have); the release lead matters most for a
+            // follower. ImpactAtRegister is the impact the order was released against, passed down from the
+            // release loop, since Fire gets null for a follower.
             public float ReleaseLeadAtRegister = -1f;
             public float ImpactAtRegister = -1f;
             public float LastEngageSampleSim = float.NegativeInfinity;
@@ -94,9 +94,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// True while an order at this target still has rounds not yet seen leaving. A launcher can take
-        /// minutes to its first round (a submerged boat must rise first), and the board's grace prune would
-        /// otherwise treat the target as finished and stamp the round uncoordinated.
+        /// True while an order at this target has rounds not yet seen leaving. A launcher can take minutes to its
+        /// first round (a submerged boat must rise first). Without this, the board's grace prune would treat the
+        /// target as finished and mark the round uncoordinated.
         /// </summary>
         internal static bool HasPendingLaunch(ObjectBase target)
         {
@@ -117,8 +117,8 @@ namespace AutoTOT
             if (it.Unit == null || it.Target == null) return;
             int shots = Mathf.Max(1, it.Shots);
             bool isAnchor = sched != null && sched.IsAnchor;
-            // A single shot cannot come up short, so it normally gets no expectation, except one that must
-            // reach its launch envelope first: the follower case envelope-residual needs. Under VerboseLog
+            // A single shot cannot come up short, so it normally gets no expectation. Exception: one that must
+            // first reach its launch envelope (the follower case envelope-residual needs). Under VerboseLog
             // every order registers, so startup-residual can be scored on ordinary launchers too.
             if (shots <= 1 && !isAnchor && it.EnvelopeLead <= 0f && !Coordinator.VerboseLog) return;
 
@@ -157,10 +157,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The launchers at the instant the order was issued. `onRail` shows whether the game pre-warmed a
-        /// launcher (ReadyUpWhileWaiting), spending its warm-up early; the pool shows how many launchers
-        /// serve the ammo and how many pass the game's candidate filter. A busy launcher is filtered out, so
-        /// a second order runs in parallel when another launcher is free and waits only when none is.
+        /// The launchers at the moment the order was issued. `onRail` shows whether the game pre-warmed a launcher
+        /// (ReadyUpWhileWaiting), spending its warm-up early. The pool shows how many launchers serve the ammo and
+        /// how many pass the game's candidate filter. Busy launchers are filtered out, so a second order runs in
+        /// parallel if another launcher is free, and waits only if none is.
         /// </summary>
         private static void LogDispatchState(LaunchExpectation e, Coordinator.Intent it)
         {
@@ -197,9 +197,9 @@ namespace AutoTOT
             string ammoFile = w._ap != null ? w._ap._ammunitionFileName : null;
             if (platform == null || ammoFile == null) return;
 
-            // Release one round of the order's guidance reservation. Above the empty-list return on purpose:
-            // a single-shot order has no expectation in normal play, so crediting below it would leave the
-            // reservation to its timeout and the ship refusing its next order.
+            // Release one round of the order's guidance reservation. Placed above the empty-list return on
+            // purpose: a single-shot order has no expectation in normal play. Below it, the reservation would
+            // wait for its timeout and the ship would refuse its next order.
             Coordinator.CreditReservedLaunch(platform, ammoFile, tgt);
 
             // With the list empty, a round arriving after the last order retired must still be reported.
@@ -268,9 +268,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The guiding sensor's live occupancy as each round of a channel-limited order leaves, beside the
-        /// rounds still to come: the launch side of the channel check, whose intake side the coordinator
-        /// logs. Silent for ammunition that is not channel-limited.
+        /// The guiding sensor's live occupancy as each round of a channel-limited order leaves, plus the rounds
+        /// still to come. The launch side of the channel check (the coordinator logs the intake side). Silent for
+        /// ammo that is not channel-limited.
         /// </summary>
         private static void LogChannelOccupancy(ObjectBase platform, string ammoFile,
                                                 LaunchExpectation e, float launchStamp)
@@ -308,9 +308,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Credit a round that left after its order's window closed (an aircraft may need a climb before the
-        /// game allows the shot). Bounded by state, not time: only while the linked anchor still tracks its
-        /// ripple, since a finalized impact may already have followers timed against it.
+        /// Credit a round that left after its order's window closed (an aircraft may need to climb before the game
+        /// allows the shot). Bounded by state, not time: only while the linked anchor still tracks its ripple,
+        /// since followers may already be timed against a finalized impact.
         /// </summary>
         private static bool TryCreditLate(RetiredExpectation r, ObjectBase platform, string ammoFile,
                                           ObjectBase tgt, WeaponBase w)
@@ -372,9 +372,9 @@ namespace AutoTOT
         private const int RetiredExpectationCap = 64;
 
         /// <summary>
-        /// The delay terms an order was released on, for the corpus writer, so the delay model can be scored
-        /// offline. Matched as <see cref="CreditLaunch"/> matches: unit, target, ammunition file, first open
-        /// order. False when nothing matches, which is normal for an uncoordinated round.
+        /// The delay terms an order was released on, for the corpus writer, to score the delay model offline.
+        /// Matched like <see cref="CreditLaunch"/>: unit, target, ammo file, first open order. False when nothing
+        /// matches (normal for an uncoordinated round).
         /// </summary>
         internal static bool TryGetDelayTerms(ObjectBase unit, string ammoFile, ObjectBase target,
                                               out float registeredSim, out float startupLead,
@@ -402,11 +402,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Order-to-first-round residual for a follower: what the launcher took against the prediction.
-        /// <c>envelope-residual</c> when the platform had to reach its launch envelope,
-        /// <c>startup-residual</c> for an ordinary mount (<see cref="Facts.StartupDelay"/>). Positive =
-        /// slower than predicted. Anchors are scored in the anchor-tracking loop; a follower's error lands
-        /// directly on its arrival.
+        /// Order-to-first-round residual for a follower: the launcher's actual time vs the prediction.
+        /// <c>envelope-residual</c> when the platform had to reach its launch envelope; <c>startup-residual</c> for
+        /// an ordinary mount (<see cref="Facts.StartupDelay"/>). Positive = slower than predicted. Anchors are
+        /// scored in the anchor-tracking loop; a follower's error lands directly on its arrival.
         /// </summary>
         private static void ScoreEnvelopeLead(LaunchExpectation e, float launchStamp)
         {
@@ -484,9 +483,9 @@ namespace AutoTOT
                 bool done = e.Launched >= e.Requested;
                 if (!done && simNow < e.DeadlineSim) continue;
 
-                // Remember the order, keyed by ship and ammo, so a round arriving after its window can be reported.
-                // Bounded like the traces, since each entry holds a target reference; cleared before the insert,
-                // so the order just retired is the one entry that survives.
+                // Remember the order (keyed by ship and ammo) so a round arriving after its window can be
+                // reported. Bounded like the traces, since each entry holds a target reference. Cleared before the
+                // insert, so only the order just retired survives.
                 if (_retiredExpectations.Count >= RetiredExpectationCap) _retiredExpectations.Clear();
                 _retiredExpectations[new ShipAmmoKey(e.Unit, e.AmmoFile)] =
                     new RetiredExpectation { Sim = simNow, Launched = e.Launched,

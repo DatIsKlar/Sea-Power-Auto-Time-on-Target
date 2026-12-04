@@ -6,10 +6,10 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// On-screen planner. Tracks your last-selected friendly ship (the anchor) and enemy (the target), holds
-    /// a shooter roster built one hull or one formation at a time, lists each shooter's missiles with live
-    /// flight times, and fires a hand-picked set as a coordinated strike. While the cursor is over the panel
-    /// it sets the game's MouseControlState to UI, so clicks do not reach the camera (Hud.Mouse.cs).
+    /// On-screen planner. Tracks your last-selected friendly ship (the anchor) and enemy (the target). Holds a
+    /// shooter roster built one hull or formation at a time, lists each shooter's missiles with live flight
+    /// times, and fires a hand-picked set as a coordinated strike. While the cursor is over the panel it sets the
+    /// game's MouseControlState to UI, so clicks do not reach the camera (Hud.Mouse.cs).
     ///
     /// Partial files:
     ///   Hud.cs          lifecycle, selection tracking, window layout
@@ -42,9 +42,9 @@ namespace AutoTOT
 
         /// <summary>
         /// Put the panel into the state a player reaches by clicking (shooter, target, one ticked row and its
-        /// salvo), so an automated run can screenshot a label. Sets the fields <see cref="TrackSelection"/>
-        /// writes, since the game's selection is read-only; TrackSelection leaves them alone while nothing is
-        /// selected. False if the panel is not up.
+        /// salvo), so an automated run can screenshot a label. Sets the fields <see cref="TrackSelection"/> writes,
+        /// since the game's selection is read-only; TrackSelection leaves them alone while nothing is selected.
+        /// False if the panel is not up.
         /// </summary>
         internal static bool StagePanelFor(ObjectBase shooter, ObjectBase target, string ammoId, int salvo)
         {
@@ -109,9 +109,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Press FIRE THIS TARGET as a click does: the same shooter list, enable test and FireSelected call,
-        /// made from the runner's Update so it lands between OnGUI passes. Null when it fired, otherwise the
-        /// reason the button would be disabled.
+        /// Press FIRE THIS TARGET like a click: same shooter list, enable test and FireSelected call. Called from
+        /// the runner's Update, so it lands between OnGUI passes. Null when it fired, else why the button would be
+        /// disabled.
         /// </summary>
         internal static string PressFireThisTarget()
         {
@@ -339,7 +339,7 @@ namespace AutoTOT
         {
 #if LIVETEST
             // An automated run has staged the panel deliberately; the game's own selection would
-            // overwrite it on the very next frame and photograph the wrong ship.
+            // overwrite it on the next frame and photograph the wrong ship.
             if (_stagedLock) return;
 #endif
 
@@ -364,10 +364,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Hand the game's over-UI flag back, once. The flag is shared with the game's own edge-triggered window
-        /// hit-testing, and the setter is not cheap (Hud.Mouse.cs), so clearing it on every frame the panel is
-        /// hidden would both cost that each frame and wipe the flag the game set for its own windows, letting a
-        /// click over one of them reach the map.
+        /// Hand the game's over-UI flag back, once. The game's own window hit-testing shares the flag, and the
+        /// setter is not cheap (Hud.Mouse.cs). Clearing it every hidden frame would cost that each frame and wipe
+        /// the flag the game set for its own windows, letting a click over them reach the map.
         /// </summary>
         private void ReleaseOverUi()
         {
@@ -425,10 +424,10 @@ namespace AutoTOT
 
         private void DrawWindow(int id)
         {
-            // Log-only guard. Both filter calls return false, so the exception is never caught here
-            // and IMGUI sees it exactly as it would without the guard. Running them in the filter,
-            // before the stack unwinds, restores the shared skin and logs which draw threw (full
-            // stack, deduped by message so a per-frame throw does not flood the log).
+            // Log-only guard. Both filter calls return false, so the exception is never caught here and IMGUI
+            // sees it as if there were no guard. Running them in the filter, before the stack unwinds, restores
+            // the shared skin and logs which draw threw (full stack, deduped by message so a per-frame throw does
+            // not flood the log).
             try
             {
                 DrawWindowInner(id);

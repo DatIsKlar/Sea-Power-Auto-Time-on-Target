@@ -25,9 +25,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The recorded launch state in readable form. The rail heading's flat magnitude matters: an
-        /// air-dropped round still pointing steeply down has a tiny horizontal component whose direction is
-        /// nearly arbitrary, and the integrator flies that bearing through the initial phase.
+        /// The recorded launch state, readable. The rail heading's flat magnitude matters: an air-dropped round
+        /// pointing steeply down has a tiny horizontal component with a nearly random direction, and the integrator
+        /// flies that bearing through the initial phase.
         /// </summary>
         private static string LaunchSnapshotText(LaunchObservation o, Intent it)
         {
@@ -53,10 +53,14 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The shared impact prediction each time it moves, with its terms: `pred` and its movement; `moved`,
-        /// shooter displacement since its first launch, which a launch-time and estimate mismatch scales
-        /// with; and `live`, a flying round's range over speed, against the `est` used. Thresholded at
-        /// <see cref="AnchorSlideLogSeconds"/>; the first prediction always prints as a baseline.
+        /// The shared impact prediction each time it moves, with its terms:
+        /// <list type="bullet">
+        /// <item>`pred` and its movement;</item>
+        /// <item>`moved`: shooter displacement since its first launch (a launch-time/estimate mismatch scales
+        /// with it);</item>
+        /// <item>`live`: a flying round's range over speed, against the `est` used.</item>
+        /// </list>
+        /// Threshold <see cref="AnchorSlideLogSeconds"/>; the first prediction always prints as a baseline.
         /// </summary>
         private static void LogAnchorSlide(Scheduled a, Intent it, float pred,
                                            AnchorPredictTerms terms, float simNow)
@@ -114,10 +118,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Catch a collapsed flight estimate at commit, where the anchor role is decided: a collapsed order
-        /// loses the anchor role or, if it anchors, puts the shared impact in the past. The bound is physical
-        /// (range over top speed). Says whether the value came from the async cache or a fresh solve.
-        /// Diagnostic only; nothing is substituted.
+        /// Catch a collapsed flight estimate at commit, where the anchor is chosen. A collapsed order loses the
+        /// anchor role, or, if it anchors, puts the shared impact in the past. The bound is physical (range over
+        /// top speed). Says whether the value came from the async cache or a fresh solve. Diagnostic only.
         /// </summary>
         private static void WarnOnImplausibleEstimate(Intent it, float flightEst, EstSource source)
         {
@@ -142,8 +145,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Warn when the shared impact prediction jumps backwards by a collapse-sized step or lands in the
-        /// past, where every held order would release past due. Diagnostic only; the prediction is not clamped.
+        /// Warn when the shared impact jumps back by a collapse-sized step, or lands in the past (every held order
+        /// would release overdue). Diagnostic only; the prediction is not clamped.
         /// </summary>
         private static void WarnOnImpactAnomaly(Scheduled a, Intent it, float pred,
                                                 AnchorPredictTerms terms, float simNow)
@@ -166,9 +169,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Why an anchor that has launched nothing is still holding the strike: the
-        /// <see cref="AnchorStillWorking"/> verdict and the signal behind it, the launcher state and both
-        /// deadlines, every <see cref="LivenessLogIntervalSim"/> seconds. Diagnostic only.
+        /// Why an anchor that has launched nothing still holds the strike: the <see cref="AnchorStillWorking"/>
+        /// verdict and its signal, the launcher state, and both deadlines. Every
+        /// <see cref="LivenessLogIntervalSim"/> seconds. Diagnostic only.
         /// </summary>
         private static void LogAnchorLiveness(Scheduled a, Intent it, float simNow, int k, int n,
                                               float interval)
@@ -218,8 +221,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Every move of the shared impact past <see cref="ImpactMoveLogSeconds"/> once a follower has
-        /// released, with the number of followers already away, whose rounds cannot follow the move.
+        /// Every shared-impact move beyond <see cref="ImpactMoveLogSeconds"/> after a follower has released, with
+        /// the count of followers already away (their rounds cannot follow the move).
         /// </summary>
         private static void LogImpactMove(Scheduled a, Intent it, float pred, float simNow, string phase)
         {
@@ -267,8 +270,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Remaining flight of the newest round in the air, as range over current speed. Crude on purpose: it
-        /// shows whether the game's live state could answer "how long until this one arrives".
+        /// Remaining flight of the newest round in the air: range over current speed. Crude on purpose; it shows
+        /// whether live game state could answer "how long until this one arrives".
         /// </summary>
         private static string LiveRoundFlight(Scheduled a, Intent it)
         {
@@ -311,8 +314,8 @@ namespace AutoTOT
         private static float _lastCensusSim = float.NegativeInfinity;
 
         /// <summary>
-        /// The estimator pool's census: in flight, completed, superseded, publish age, faults. Verbose only;
-        /// it runs whether or not anything is engaged, because the pool does.
+        /// The estimator pool's census: in flight, completed, superseded, publish age, faults. Verbose only. Runs
+        /// whether or not anything is engaged, because the pool does.
         /// </summary>
         private static void DiagnoseEstimatorCensus(float simNow)
         {
@@ -323,8 +326,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Warn when a follower still holds on an anchor that has left _scheduled: only UpdateAnchorTracking
-        /// can set the RippleDone that frees it, and that loop walks _scheduled. Ungated, once per follower.
+        /// Warn when a follower still waits on an anchor that has left _scheduled. Only UpdateAnchorTracking can
+        /// set the RippleDone that frees it, and that loop walks _scheduled. Always printed, once per follower.
         /// </summary>
         private static void DiagnoseOrphanedFollower(Scheduled s, float simNow)
         {
@@ -345,9 +348,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Count the followers still pointing at an entry as it leaves _scheduled, and warn when a fired
-        /// anchor that launched nothing leaves without RippleDone. Call after <see cref="RetireAnchor"/>,
-        /// which sets RippleDone on every such exit, so the warning only fires for an exit that skipped it.
+        /// Count followers still pointing at an entry as it leaves _scheduled, and warn when a fired anchor that
+        /// launched nothing leaves without RippleDone. Call after <see cref="RetireAnchor"/>, which sets RippleDone
+        /// on every such exit; the warning only fires for an exit that skipped it.
         /// </summary>
         private static void NoteScheduleExit(Scheduled s, float simNow, string reason)
         {
@@ -381,9 +384,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// The centring used to finalize a stalled ripple, beside the one the observed launches give: the
-        /// lead was fixed at commit from the full order, while the re-prediction uses the rounds that flew.
-        /// `correction` is the difference. Grouped salvos centre at 0 either way; a pooled anchor uses the pool's lead.
+        /// The centring used to finalize a stalled ripple, next to the one the observed launches give. The lead was
+        /// fixed at commit from the full order; the re-prediction uses the rounds that flew. `correction` is the
+        /// difference. Grouped salvos centre at 0 either way; a pooled anchor uses the pool's lead.
         /// </summary>
         private static void LogStallCentering(Scheduled a, Intent it, int requested, int observed,
                                               float span, float interval, float onObserved)
@@ -399,9 +402,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// What a strike asks of one shooter's magazine against what it can fire. The panel caps each row,
-        /// but only the channel budget is shared across targets, so ammunition that is not channel-capped can
-        /// be staged twice over. Called once per commit, after the guidance clamp and before PrepareIntent.
+        /// What a strike asks of one shooter's magazine vs what it can fire. The panel caps each row, but only the
+        /// channel budget is shared across targets, so ammo that is not channel-capped can be staged twice over.
+        /// Called once per commit, after the guidance clamp and before PrepareIntent.
         /// </summary>
         private static readonly Dictionary<ShipAmmoKey, int> _stockScratch = new Dictionary<ShipAmmoKey, int>();
         private static readonly Dictionary<ShipAmmoKey, int> _stockTargets = new Dictionary<ShipAmmoKey, int>();
@@ -450,8 +453,8 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Rounds of one ammunition this ship is committed to and has not yet launched: scheduled but
-        /// unreleased, plus dispatched but unfinished. Exact ammunition match, since magazines are per ammunition.
+        /// Rounds of one ammo this ship is committed to but has not launched: scheduled but unreleased, plus
+        /// dispatched but unfinished. Exact ammo match, since magazines are per ammo.
         /// </summary>
         internal static int AmmoOutstanding(ObjectBase unit, string ammoId)
             => OutstandingRounds(unit, ammoId);

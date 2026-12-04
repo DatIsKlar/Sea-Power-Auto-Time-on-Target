@@ -9,8 +9,9 @@ Users's Logs/
 STEAM_WORKSHOP.txt
 CHANGELOG.md
 
-# Machine-local build paths
+# Machine-local build paths and install helper
 AutoTOT.local.props
+install.sh
 
 # Live test runner: per-run logs and results
 tools/livetest/runs/

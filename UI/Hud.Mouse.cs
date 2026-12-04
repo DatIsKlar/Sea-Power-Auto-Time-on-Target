@@ -4,8 +4,8 @@ using UnityEngine;
 namespace AutoTOT
 {
     /// <summary>
-    /// Hud (partial): pointer handling, meaning window resize and the game's mouse-over-UI capture, so clicks
-    /// and drags on the panel never reach the camera or world selection.
+    /// Hud (partial): pointer handling. Window resize and the game's mouse-over-UI capture, so clicks and drags
+    /// on the panel never reach the camera or world selection.
     /// </summary>
     internal sealed partial class Hud
     {
@@ -14,9 +14,9 @@ namespace AutoTOT
         private const float DragLatchMargin = 4f;   // px of slack when seeding the press-on-panel latch
 
         /// <summary>
-        /// The cursor in the panel's GUI space: screen y flipped to GUI's top-down axis, then divided by the
-        /// UI scale, since GUI.matrix scales the panel while Input reports screen pixels. Every Update-path
-        /// pointer test uses this.
+        /// The cursor in the panel's GUI space: screen y flipped to GUI's top-down axis, then divided by the UI
+        /// scale (GUI.matrix scales the panel; Input reports screen pixels). Every Update-path pointer test uses
+        /// this.
         /// </summary>
         private static Vector2 MouseInGui()
         {
@@ -88,9 +88,9 @@ namespace AutoTOT
             bool anyHeld = Input.GetMouseButton(0) || Input.GetMouseButton(1);
             if (anyDown)
             {
-                // Seed the drag latch generously: a press on the panel had the cursor over it the frame
-                // before, so honour _lastOverUi even if this frame's rect sample lags a fast entry. A few px
-                // of margin covers an arrival with no prior hover frame.
+                // Seed the drag latch generously. A press on the panel had the cursor over it the frame before, so
+                // trust _lastOverUi even if this frame's rect sample lags a fast entry. A few px of margin covers
+                // an arrival with no prior hover frame.
                 Rect grab = new Rect(_win.x - DragLatchMargin, _win.y - DragLatchMargin,
                                  _win.width + 2f * DragLatchMargin, _win.height + 2f * DragLatchMargin);
                 _mouseDownOverUi = overNow || _lastOverUi || grab.Contains(m);

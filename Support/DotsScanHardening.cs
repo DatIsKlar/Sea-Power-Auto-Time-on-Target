@@ -9,7 +9,7 @@ namespace AutoTOT
 {
     /// <summary>
     /// Shield for a base-game crash on the multiplayer mission-load path: the DOTS assembly scan throws on an
-    /// unnameable assembly, and Harmony finalizers swallow that throw. See docs/ARCHITECTURE.md "DOTS scan hardening".
+    /// unnameable assembly, and Harmony finalizers swallow that throw. See docs/ARCHITECTURE.md, "Multiplayer crash shield".
     /// </summary>
     internal static class DotsScanHardening
     {
@@ -99,9 +99,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Find and patch every static <c>TypeManager.IsAssemblyReferencing*(Assembly, ...)</c> scan filter.
-        /// A finalizer-only patch covers every known shape (bool return, void with out-bools): a swallowed
-        /// throw leaves the outputs at their defaults, which mean "not referencing entities".
+        /// Find and patch every static <c>TypeManager.IsAssemblyReferencing*(Assembly, ...)</c> scan filter. A
+        /// finalizer-only patch covers every known shape (bool return, void with out-bools): a swallowed throw
+        /// leaves the outputs at their defaults, meaning "not referencing entities".
         /// </summary>
         private static void PatchScanMethods(Harmony harmony, Type typeManager)
         {
@@ -154,11 +154,10 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// Suppresses the failure this shield exists for: <c>Assembly.GetName()</c> on an assembly whose name
-        /// carries an invalid culture, thrown out of a DOTS scan filter during mission load. Returning null
-        /// suppresses it, the caller sees the defaults ("does not reference entities"), and load continues.
-        /// Anything else is reported and re-thrown, so an unrelated DOTS fault stays visible and the game
-        /// behaves as it would without the mod.
+        /// Suppresses the one failure this shield is for: <c>Assembly.GetName()</c> on an assembly with an invalid
+        /// culture in its name, thrown from a DOTS scan filter during mission load. Returning null suppresses it;
+        /// the caller sees the defaults ("does not reference entities") and loading continues. Anything else is
+        /// reported and re-thrown, so an unrelated DOTS fault stays visible, as without the mod.
         /// </summary>
         private static Exception ShieldFinalizer(Exception __exception)
         {
@@ -171,9 +170,9 @@ namespace AutoTOT
         }
 
         /// <summary>
-        /// True for the invalid-assembly-name failure at any depth (the throw arrives wrapped when the filter
-        /// is called through reflection). Matched on exception type and faulting parameter name, because the
-        /// message text depends on culture.
+        /// True for the invalid-assembly-name failure at any depth (it arrives wrapped when the filter is called
+        /// through reflection). Matched on exception type and parameter name, since the message text depends on
+        /// culture.
         /// </summary>
         private static bool IsAssemblyNameFailure(Exception ex)
         {
