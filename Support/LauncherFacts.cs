@@ -70,9 +70,8 @@ namespace AutoTOT
             // WeaponSystemLauncher.cs:842 clears _onRail after every launch.
             public float LauncherCycle;
 
-            // D: what a launcher that has never fired owes before its first round, on top of LauncherCycle: the
-            // magazine hoist of the game's warm-up reload. Zero for a parallel-reload (VLS) mount, and while every
-            // serving launcher is hot.
+            // D: what a launcher that has not fired yet owes before its first round, on top of LauncherCycle: one
+            // _magazineReloadTime when the game must reload first (LauncherProbe.LaunchersNeedColdStart).
             public float ColdStart;  // the game's warm-up reload, when a cold launcher will run it
         }
 
@@ -253,11 +252,18 @@ namespace AutoTOT
                 $"magazineReload {vwp._magazineReloadTime:0.00}s, " +
                 $"perContainer {vwp._perContainerReload}, " +
                 $"hasWarmUp {vwp._hasWarmUp}, " +
-                $"needsWarmup {LauncherProbe.AnyLauncherNeedsWarmup(ship, ammoId)} | " +
+                $"{ColdStartText(ship, ammoId)} | " +
                 $"targetAcqTime {vwp._targetAcquisitionTime:0.00}s, " +
                 $"automatic {AutomaticText(vwp)}, standalone {vwp._worksStandalone}, " +
                 $"actActive {ReactionFlag(ship, "ActActive")}, orientActive {ReactionFlag(ship, "OrientActive")}, " +
                 $"scale {ReactionScale(ship):0.00}");
+        }
+
+        /// <summary>The cold-start rule in force and how many launchers it holds, e.g. <c>reloadCycle 2/2</c>.</summary>
+        private static string ColdStartText(ObjectBase ship, string ammoId)
+        {
+            LauncherProbe.LaunchersNeedColdStart(ship, ammoId, out int needing, out int counted);
+            return $"{LauncherProbe.ColdStartRule} {needing}/{counted}";
         }
 
         /// <summary>
@@ -376,15 +382,11 @@ namespace AutoTOT
             // The sub-0.3 s dispatch tick stays unmodelled.
             float acquisition = AcquisitionSeconds(ship, vwp);
 
-            // D: what a launcher that has not fired yet owes before its first round. A magazine-fed rail
-            // launcher lifts its first round from below deck (WarmingUp) before it can shoot. The gate is the
-            // game's own (WeaponSystemLauncher.cs:471): warm-up runs, costing _magazineReloadTime, only when
-            // the launcher declares _hasWarmUp, the ammunition sets _requiresWarmUp, the mount is not
-            // _perContainerReload and the launcher is not IsHot. Mounts failing those flags (the Spruance Sea
-            // Sparrow's 900 s, the Type 055 HQ-10's 600 s) carry an ordinary magazine reload there. See
-            // LauncherProbe.AnyLauncherNeedsWarmup. ChoosingContainer and AligningLauncher, the states after
-            // the warm-up, are not charged: they run on warm orders too, and nothing declared lies behind either.
-            f.ColdStart = LauncherProbe.AnyLauncherNeedsWarmup(ship, ammoId)
+            // D: a launcher that has not fired yet owes one _magazineReloadTime when the game will reload before it
+            // can load. The rule changed in 0.9.3 (warm-up became free; a reload cycle before loading from the
+            // magazine replaced it). Both rules are in LauncherProbe.LaunchersNeedColdStart. ChoosingContainer
+            // and AligningLauncher are not charged: they run on warm orders too, and nothing declared backs them.
+            f.ColdStart = LauncherProbe.LaunchersNeedColdStart(ship, ammoId, out _, out _)
                 ? NonNegativeFinite(vwp._magazineReloadTime)
                 : 0f;
 

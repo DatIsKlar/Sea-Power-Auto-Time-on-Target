@@ -203,46 +203,99 @@ namespace AutoTOT
             catch { return null; }
         }
 
+        // Both game members below are version-dependent, so neither may be referenced at compile time: Mono faults
+        // the whole calling method at JIT time on a missing member, not the read (0.9.3 deleted DM._disableWarmUp
+        // and that took every LauncherFactsSource.Get down with it).
+        private static readonly FieldInfo DisableWarmUpField =
+            typeof(DM).GetField("_disableWarmUp", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+
+        private static readonly Func<WeaponSystemLauncher, Ammunition, bool> NeedsReloadCycle = BindNeedsReloadCycle();
+
+        private static Func<WeaponSystemLauncher, Ammunition, bool> BindNeedsReloadCycle()
+        {
+            try
+            {
+                MethodInfo mi = typeof(WeaponSystemLauncher).GetMethod("NeedsReloadCycleBeforeFiring",
+                    BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Ammunition) }, null);
+                return mi == null || mi.ReturnType != typeof(bool)
+                    ? null
+                    : (Func<WeaponSystemLauncher, Ammunition, bool>)Delegate.CreateDelegate(
+                        typeof(Func<WeaponSystemLauncher, Ammunition, bool>), mi);
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Which cold-start rule the running game uses, for the log.</summary>
+        internal static string ColdStartRule => NeedsReloadCycle != null ? "reloadCycle" : "warmUp";
+
         /// <summary>
-        /// True when any launcher serving this ammo will run the game's warm-up (the WarmingUp engage state)
-        /// on its next order. The game's own condition, WeaponSystemLauncher.cs:471:
+        /// True when the order's first round waits one <c>_magazineReloadTime</c> before the launcher can load.
+        /// Ship-level, because the launcher that will take the order is unknown at commit. The rule depends on the
+        /// game build:
         ///
+        /// 0.9.3 on: the warm-up is free (<c>GoHotFor</c> only sets IsHot). Instead, a magazine-fed launcher that
+        /// must load from the magazine first runs a full reload, unless one finished since its last load
+        /// (<c>WaitForReloadCycle</c>). The game exposes this as <c>NeedsReloadCycleBeforeFiring</c>, and its AI
+        /// takes the minimum over the ship's launchers. So this only charges when EVERY launcher needs it.
+        ///
+        /// Before 0.9.3 (WeaponSystemLauncher.cs:471 in 0.8.6):
         /// <code>
-        /// _engageState = EngageState.WarmingUp;
         /// if (_vwp._hasWarmUp &amp;&amp; _ammoForEngage._ap._requiresWarmUp &amp;&amp; !base.IsHot)
         /// {
         ///     base.IsHot = true;
         ///     if (!DM._disableWarmUp &amp;&amp; !_vwp._perContainerReload) { StartReload(); return; }
         /// }
         /// </code>
-        ///
-        /// So it costs <c>_magazineReloadTime</c>, paid only by a launcher declaring a warm-up, firing
-        /// ammunition that requires one, while cold. <c>IsHot</c> is public: set when the launcher warms,
-        /// cleared at WeaponSystem.cs:565 after 1800 s at rest and untasked. Ship-level because the launcher
-        /// that takes the order is not known at commit.
+        /// Paid by any cold launcher that declares a warm-up, firing ammo that requires one. <c>IsHot</c> clears
+        /// after 1800 s at rest and untasked.
         /// </summary>
-        internal static bool AnyLauncherNeedsWarmup(ObjectBase ship, string ammoId)
+        /// <param name="needing">Launchers that need the cycle (new rule) or the warm-up (old rule).</param>
+        /// <param name="counted">Launchers considered.</param>
+        internal static bool LaunchersNeedColdStart(ObjectBase ship, string ammoId, out int needing, out int counted)
         {
-            if (ship == null || ammoId == null || DM._disableWarmUp) return false;
+            needing = 0;
+            counted = 0;
+            if (ship == null || ammoId == null) return false;
 
-            AmmunitionParameters ap;
+            Ammunition ammo;
             List<WeaponSystem> launchers;
             try
             {
-                ap = ship.getAmmunitionByName(ammoId)?._ap;
+                ammo = ship.getAmmunitionByName(ammoId);
                 launchers = ship.GetWeaponSystemsForAmmunition(ammoId);
             }
             catch { return false; }
-            if (ap == null || !ap._requiresWarmUp || launchers == null) return false;
+            if (ammo?._ap == null || launchers == null) return false;
 
+            if (NeedsReloadCycle != null)
+            {
+                for (int i = 0; i < launchers.Count; i++)
+                {
+                    if (!(launchers[i] is WeaponSystemLauncher wsl) || wsl.Inoperable.Value) continue;
+                    counted++;
+                    try { if (NeedsReloadCycle(wsl, ammo)) needing++; }
+                    catch { }
+                }
+                return counted > 0 && needing == counted;
+            }
+
+            if (!ammo._ap._requiresWarmUp || DebugWarmUpDisabled()) return false;
             for (int i = 0; i < launchers.Count; i++)
             {
                 WeaponSystem ws = launchers[i];
                 WeaponParameters vwp = ws?._vwp;
                 if (vwp == null) continue;
-                if (vwp._hasWarmUp && !vwp._perContainerReload && !ws.IsHot) return true;
+                counted++;
+                if (vwp._hasWarmUp && !vwp._perContainerReload && !ws.IsHot) needing++;
             }
-            return false;
+            return needing > 0;
+        }
+
+        private static bool DebugWarmUpDisabled()
+        {
+            if (DisableWarmUpField == null) return false;
+            try { return DisableWarmUpField.GetValue(null) is bool b && b; }
+            catch { return false; }
         }
 
         /// <summary>
